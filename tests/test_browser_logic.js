@@ -118,8 +118,8 @@ function checkAxis(i,lo,hi,first,last){
   assert.strictEqual(findClass(rowAt(i),"axis-first").textContent,first);
   assert.strictEqual(findClass(rowAt(i),"axis-last").textContent,last);
 }
-checkAxis(0,85,110,"26.12","27.12");
-checkAxis(2,85,105,"26.12","27.12"); // invalid final bar retains its x slot
+checkAxis(0,85,110,"DEC","DEC");
+checkAxis(2,85,105,"DEC","DEC"); // invalid final bar retains its x slot
 assert.strictEqual(findClass(rowAt(2),"axis-gap").title,"OHLC gaps: 1");
 assert.strictEqual(findClass(rowAt(5),"axis-high"),null);
 var savedMarkets=clone(payload.markets);
@@ -133,9 +133,9 @@ payload.markets.AAPL.value.observed_at=t-3*86400;
 payload.markets.NVDA.value.currency="EUR";
 payload.markets["^GSPC"].value.observed_at=t-3*86400;
 poll();
-checkAxis(6,98000,102000,"26.12","27.12");
-checkAxis(7,1.1535,1.1558,"26.12","27.12");
-checkAxis(4,100,100,"26.12","27.12");
+checkAxis(6,98000,102000,"DEC","DEC");
+checkAxis(7,1.1535,1.1558,"DEC","DEC");
+checkAxis(4,100,100,"DEC","DEC");
 assert.strictEqual(rowAt(3).children[0].textContent,"AAPL");
 assert.strictEqual(rowAt(0).children[0].textContent,"S&P 500STALE");
 assert.ok(!nodes["market-list"].textContent.includes("Old quote"));
@@ -157,7 +157,7 @@ function near(a,b){assert.ok(Math.abs(a-b)<1e-8,a+" != "+b);}
   var row=rowAt(7),cv=row.getElementsByTagName("canvas")[0], hi=findClass(row,"axis-high"),lo=findClass(row,"axis-low");
   var a=findClass(row,"axis-first"),b=findClass(row,"axis-last"),gap=findClass(row,"axis-gap");
   assert.strictEqual(gap.textContent,"5 gaps");
-  assert.strictEqual(a.textContent,"19.12");assert.strictEqual(b.textContent,"27.12");
+  assert.strictEqual(a.textContent,"DEC");assert.strictEqual(b.textContent,"DEC");
   assert.strictEqual(cv.bodies.length,2);
   var step=(cv.width-4)/fxBars.length;
   function x(i){return 2+step*(i+.5);}
@@ -184,6 +184,43 @@ function near(a,b){assert.ok(Math.abs(a-b)<1e-8,a+" != "+b);}
   assert.strictEqual(nodes["market-list"].children.length,8);
   console.log("PASS actual canvas coordinates and mock label separation "+size.join("x"));
 });
+// UTC month formatting must not follow the TV-local clock. In Tallinn
+// these 23:59 UTC endpoints already belong to the NEXT local month.
+sizes=[1024,540];win.innerWidth=1024;win.innerHeight=540;
+function monthFixture(first,last,expectedFirst,expectedLast){
+  fx.candles=[[first/1000,1.1542,1.1551,1.1535,1.1548],[last/1000,null,null,null,null]];
+  poll();
+  var row=rowAt(7),a=findClass(row,"axis-first"),b=findClass(row,"axis-last");
+  assert.strictEqual(a.textContent,expectedFirst);
+  assert.strictEqual(b.textContent,expectedLast);
+  assert.strictEqual(findClass(row,"axis-gap").textContent,"1 gap");
+  var cv=row.getElementsByTagName("canvas")[0];
+  assert.strictEqual(cv.bodies.length,1);
+  var grid=cv.lines.filter(function(l){return l.color==="#39404a";});
+  near(a.axisFraction*cv.width,grid[2].start[0]);
+  near(b.axisFraction*cv.width,grid[3].start[0]);
+  var ax=parseFloat(a.style.left),bx=parseFloat(b.style.left);
+  assert.ok(ax>=0 && bx>=ax+a.offsetWidth+3 && bx+b.offsetWidth<=a.parentNode.clientWidth+1);
+  assert.ok(findClass(row,"chart-dates").title.indexOf("UTC (MMM)")>=0);
+  assert.strictEqual(nodes["market-list"].children.length,8);
+  assert.strictEqual(links().length,7);
+}
+monthFixture(Date.UTC(2026,10,30,23,59),Date.UTC(2026,11,1,0,0),"NOV","DEC");
+monthFixture(Date.UTC(2025,11,31,23,59),Date.UTC(2026,0,1,0,0),"DEC","JAN");
+monthFixture(Date.UTC(2026,11,1),Date.UTC(2026,11,27),"DEC","DEC");
+var expectedMonths=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+for(var m=0;m<12;m++){
+  fx.candles=[[Date.UTC(2026,m,1)/1000,1.1542,1.1551,1.1535,1.1548]];
+  poll();
+  var single=findClass(rowAt(7),"axis-single");
+  assert.strictEqual(single.textContent,expectedMonths[m]);
+  assert.strictEqual(findClass(rowAt(7),"axis-first"),null);
+  var singleCanvas=rowAt(7).getElementsByTagName("canvas")[0];
+  var singleGrid=singleCanvas.lines.filter(function(l){return l.color==="#39404a";});
+  assert.strictEqual(singleGrid.length,3);
+  near(singleGrid[2].start[0],singleCanvas.width/2);
+}
+console.log("PASS all 12 months, UTC month/year rollover, same-month pair and single endpoint; 1024x540 mock alignment");
 sizes=[1920,900];win.innerWidth=1920;win.innerHeight=900;
 var css=fs.readFileSync(path.join(root,"style.css"),"utf8");
 ["","compact","dense","micro"].forEach(function(tier,i){
