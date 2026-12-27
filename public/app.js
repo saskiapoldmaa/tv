@@ -160,6 +160,25 @@
     s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
     return s.join(".");
   }
+  // Rounded OUTWARD axis bounds; all candles retain their actual OHLC.
+  // Flat series gets a nonzero plotting range, not invented observations.
+  function axisBounds(low, high) {
+    var span = high-low;
+    if (span === 0) { span = Math.max(Math.abs(low)*.02, .000001); low -= span/2; high += span/2; }
+    var step = Math.pow(10, Math.floor(Math.log(high-low)/Math.LN10));
+    var lower = Math.floor(low/step)*step, upper = Math.ceil(high/step)*step;
+    if (!finite(lower) || !finite(upper) || upper <= lower) { return [low,high]; }
+    return [lower,upper];
+  }
+  function axisPrice(value) {
+    var magnitude = Math.abs(value), divisor = magnitude >= 1e9 ? 1e9 : magnitude >= 1e6 ? 1e6 : magnitude >= 1e3 ? 1e3 : 1;
+    var unit = divisor === 1e9 ? "B" : divisor === 1e6 ? "M" : divisor === 1e3 ? "k" : "";
+    return String(Number((value/divisor).toPrecision(10)))+unit;
+  }
+  function axisDate(epoch) {
+    var d = new Date(epoch*1000);
+    return pad(d.getUTCDate())+"."+pad(d.getUTCMonth()+1);
+  }
   function graph(node, bars) {
     var c = el("canvas"), ctx, valid = [], low = Infinity, high = -Infinity, i, b;
     if (!Array.isArray(bars) || !bars.length) {
@@ -178,15 +197,29 @@
     if (!finite(low) || !finite(high)) {
       node.appendChild(el("span","chart-note stale","No OHLC")); return;
     }
+    var bounds = axisBounds(low,high);
+    low = bounds[0]; high = bounds[1];
     c.width = 300; c.height = 60;
     try { ctx = c.getContext && c.getContext("2d"); } catch (e) {}
     if (!ctx) { node.appendChild(el("span","chart-note","Chart unavailable")); return; }
     var step = (c.width - 4) / bars.length, width = Math.max(2,Math.floor(step * 0.64));
-    function y(n) { return high === low ? 30 : 3 + 54 * (high - n) / (high - low); }
+    function slotX(index) { return 2 + step * (index + .5); }
+    function y(n) { return high === low ? 30 : 12 + 36 * (high - n) / (high - low); }
+    // A horizontal tick at each price label, on the same scale as the wicks.
+    ctx.strokeStyle = "#39404a"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0,y(high)); ctx.lineTo(c.width,y(high));
+    ctx.moveTo(0,y(low)); ctx.lineTo(c.width,y(low));
+    // Endpoint date ticks use exactly the same x coordinate as the
+    // provider slot, even when the first or last OHLC bar is missing.
+    ctx.moveTo(slotX(0),y(low)+3); ctx.lineTo(slotX(0),c.height-1);
+    if (bars.length > 1) {
+      ctx.moveTo(slotX(bars.length-1),y(low)+3); ctx.lineTo(slotX(bars.length-1),c.height-1);
+    }
+    ctx.stroke();
     var gaps = 0;
     for (i = 0; i < bars.length; i++) {
       b = valid[i]; if (!b) { gaps++; continue; }
-      var x = 2 + step * (i + .5), top = Math.min(y(b[1]),y(b[4])), bottom = Math.max(y(b[1]),y(b[4]));
+      var x = slotX(i), top = Math.min(y(b[1]),y(b[4])), bottom = Math.max(y(b[1]),y(b[4]));
       var color = b[4] > b[1] ? "#7ecba4" : b[4] < b[1] ? "#e78b91" : "#9aa6b6";
       ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(x,y(b[2])); ctx.lineTo(x,y(b[3])); ctx.stroke();
@@ -194,8 +227,30 @@
       ctx.fillRect(x-width/2,top,width,Math.max(1,bottom-top));
     }
     c.title = "Daily open/high/low/close, one month" + (gaps ? " · missing sessions: " + gaps : "");
-    node.appendChild(c);
-    if (gaps) { node.appendChild(el("span","chart-note stale","OHLC gaps: " + gaps)); }
+    var frame = el("div","chart-frame"), plot = el("div","chart-plot"), scale = el("div","chart-scale");
+    var ticks = el("div","chart-ticks"), upper=el("span","axis-high",axisPrice(high)), lower=el("span","axis-low",axisPrice(low));
+    upper.title=String(high); lower.title=String(low);
+    ticks.appendChild(upper); ticks.appendChild(lower); scale.appendChild(ticks);
+    plot.appendChild(c);
+    // Date endpoints identify the first/last provider slots, even when an
+    // endpoint is missing OHLC. UTC calendar dates; evenly spaced sessions.
+    var dates = el("div","chart-dates"), first=bars[0] && bars[0][0], last=bars[bars.length-1] && bars[bars.length-1][0];
+    if (finite(first) && finite(last)) {
+      dates.title="Provider session timestamps in UTC (DD.MM); equal spacing by session";
+      if (first === last) { dates.appendChild(el("span","axis-single",axisDate(first))); }
+      else {
+        var firstLabel=el("span","axis-first",axisDate(first)), lastLabel=el("span","axis-last",axisDate(last));
+        firstLabel.axisFraction=slotX(0)/c.width;
+        lastLabel.axisFraction=slotX(bars.length-1)/c.width;
+        dates.appendChild(firstLabel); dates.appendChild(lastLabel);
+      }
+      plot.appendChild(dates);
+    }
+    if (gaps) {
+      var gapNote=el("div","axis-gap stale",gaps+" gap"+(gaps===1?"":"s"));
+      gapNote.title="OHLC gaps: "+gaps; scale.appendChild(gapNote);
+    }
+    frame.appendChild(plot); frame.appendChild(scale); node.appendChild(frame);
   }
   function renderMarkets() {
     var node = id("market-list"), markets = snapshot && snapshot.markets || {}, cfg = config();
@@ -210,10 +265,12 @@
         label.appendChild(el("small","stale","Unavailable"));
       } else {
         var oldQuote = !finite(v.observed_at) || seconds() - v.observed_at > 36 * 3600;
-        label.appendChild(el("small", old || oldQuote ? "stale" : "",
-          (old ? "STALE · " : oldQuote ? "Old quote · " : "") + stamp(v.observed_at)));
+        // Hide the entire old-quote timestamp annotation. Fetch failures
+        // remain explicitly stale; a recent observation retains its timestamp.
+        if (old) { label.appendChild(el("small","stale",oldQuote ? "STALE" : "STALE · "+stamp(v.observed_at))); }
+        else if (!oldQuote) { label.appendChild(el("small","",stamp(v.observed_at))); }
         text(price, formatPrice(v.price));
-        if (v.currency) { price.appendChild(el("div","status",v.currency)); }
+        if (v.currency && v.currency !== "USD") { price.appendChild(el("div","status",v.currency)); }
         if (finite(v.change)) {
           text(delta, (v.change > 0 ? "+" : "") + v.change.toFixed(2) + "%");
           delta.className = "change" + (v.change > 0 ? " up" : v.change < 0 ? " down" : "");
@@ -385,6 +442,60 @@
       message.style.overflowWrap = "break-word";
     }
   }
+  // The rare high-precision tick may be wider than its narrow axis.
+  // Measure the real label at each layout tier; shrink only axis text.
+  function fitAxes() {
+    var root = id("market-list");
+    if (!root.getElementsByTagName) { return; }
+    function fitLabel(label, available) {
+      var size=100;
+      label.style.fontSize="";
+      while (available && label.offsetWidth>available && size>60) {
+        size-=5; label.style.fontSize=size+"%";
+      }
+      if (available && label.offsetWidth>available) {
+        label.style.fontSize=Math.max(1,Math.floor(size*available/label.offsetWidth))+"%";
+      }
+    }
+    // V2.3.1 had a 25%-wide chart cell with 7px right padding (3px
+    // in micro) and a full-width canvas. Reserve that exact same plot
+    // width, independent of the extra separate price-axis column.
+    var divs=root.getElementsByTagName("div"), i, label;
+    var padRight=id("dashboard").className==="micro" ? 3 : 7;
+    for (i=0; i<divs.length; i++) {
+      if (divs[i].className!=="chart-plot") { continue; }
+      var row=divs[i].parentNode.parentNode.parentNode;
+      if (row && row.className==="market-row" && row.clientWidth) {
+        divs[i].style.width=Math.max(1,row.clientWidth*.25-padRight)+"px";
+      }
+    }
+    var spans = root.getElementsByTagName("span");
+    for (i=0; i<spans.length; i++) {
+      label=spans[i];
+      if (label.className==="axis-high" || label.className==="axis-low") {
+        fitLabel(label,label.parentNode.clientWidth);
+      }
+    }
+    for (i=0; i<divs.length; i++) {
+      var strip=divs[i];
+      if (strip.className==="axis-gap stale") {
+        fitLabel(strip,strip.parentNode.firstChild.clientWidth); continue;
+      }
+      if (strip.className!=="chart-dates" || !strip.clientWidth) { continue; }
+      var labels=strip.getElementsByTagName("span");
+      if (labels.length!==2) { continue; }
+      var available=strip.clientWidth, a=labels[0], b=labels[1], half=Math.floor((available-4)/2);
+      if (half<1) { continue; }
+      fitLabel(a,half); fitLabel(b,half);
+      // Center on the actual tick when room allows. Clamp at plot edges
+      // and reserve four pixels between endpoint labels.
+      var aw=a.offsetWidth,bw=b.offsetWidth;
+      var ax=Math.max(0,Math.min(available-aw-bw-4,a.axisFraction*available-aw/2));
+      var bx=Math.max(ax+aw+4,Math.min(available-bw,b.axisFraction*available-bw/2));
+      a.style.left=Math.round(ax)+"px";
+      b.style.left=Math.round(bx)+"px"; b.style.right="auto";
+    }
+  }
   function fits() {
     var root = id("dashboard"), size = viewport();
     if (!root.getBoundingClientRect) { return true; }
@@ -430,8 +541,8 @@
     text(id("news-status"),"News 999/999 · " + feedStatus);
     clear(node);
     var tier = density(), root = id("dashboard");
-    root.className = tiers[tier]; fitHoliday();
-    while (!fits() && tier < tiers.length-1) { root.className = tiers[++tier]; fitHoliday(); }
+    root.className = tiers[tier]; fitHoliday(); fitAxes();
+    while (!fits() && tier < tiers.length-1) { root.className = tiers[++tier]; fitHoliday(); fitAxes(); }
     pages = [];
     if (!items.length) {
       pageIndex = 0;

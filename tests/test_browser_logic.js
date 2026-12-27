@@ -5,29 +5,47 @@ var clock=Date.UTC(2026,11,27,12),t=clock/1000-30,payload=seed,failing=false,int
 function Node(tag){this.tag=tag;this.children=[];this.className="";this._text="";this.style={};}
 Object.defineProperty(Node.prototype,"firstChild",{get:function(){return this.children[0];}});
 Object.defineProperty(Node.prototype,"textContent",{get:function(){return this._text+this.children.map(function(c){return c.textContent;}).join("");},set:function(v){this._text=String(v);this.children=[];}});
-Node.prototype.appendChild=function(n){this.children.push(n);};
+Node.prototype.appendChild=function(n){this.children.push(n);n.parentNode=this;};
+Node.prototype.getElementsByTagName=function(tag){
+  var result=[];this.children.forEach(function(n){if(n.tag===tag)result.push(n);result=result.concat(n.getElementsByTagName(tag));});return result;
+};
 // Approximate monospace widths, including width checks for holiday fit.
 function mockTier(){return Math.max(0,["","compact","dense","micro"].indexOf((nodes.dashboard||{}).className));}
 function mockHolidayScale(node){return (parseFloat(node.style.fontSize)||100)/100;}
 function mockCharWidth(){return [14,11,9,7.3][mockTier()];}
 Object.defineProperty(Node.prototype,"clientWidth",{get:function(){
-  if(this.className!=="holiday-message"){return 0;}
-  var tier=mockTier();return Math.floor((sizes[0]-[52,30,20,12][tier])*.28-[12,8,6,4][tier]);
+  var tier=mockTier(),width=sizes[0]-[52,30,20,12][tier];
+  if(this.className==="holiday-message")return Math.floor(width*.28-[12,8,6,4][tier]);
+  var rowWidth=Math.round(width*[.46,.46,.48,.50][tier]-[18,10,8,5][tier]);
+  var padding=tier===3?3:7,chart=rowWidth*.36-padding;
+  if(this.className==="market-row")return rowWidth;
+  if(this.className==="chart-plot")return Math.round(parseFloat(this.style.width)||chart*.694444);
+  if(this.className==="chart-dates")return this.parentNode.clientWidth;
+  if(this.className==="chart-ticks")return Math.floor(chart-this.parentNode.parentNode.firstChild.clientWidth-[7,7,7,5][tier]);
+  return 0;
 }});
 Object.defineProperty(Node.prototype,"scrollWidth",{get:function(){
   if(this.className!=="holiday-message"){return 0;}
   var max=0;this.textContent.split(/\s+/).forEach(function(w){max=Math.max(max,w.length);});
   return this.style.wordWrap==="break-word"?this.clientWidth:Math.max(this.clientWidth,Math.ceil(max*mockCharWidth()*mockHolidayScale(this)));
 }});
+Object.defineProperty(Node.prototype,"offsetWidth",{get:function(){
+  if(/^(axis-high|axis-low|axis-first|axis-last|axis-gap stale)$/.test(this.className)){
+    return Math.ceil(this.textContent.length*[13,12,11,9][mockTier()]*.56*mockHolidayScale(this));
+  }return this.clientWidth;
+}});
 Node.prototype.removeChild=function(n){this.children.splice(this.children.indexOf(n),1);};
-Node.prototype.getContext=function(){return {beginPath:function(){},moveTo:function(){},lineTo:function(){},stroke:function(){},fillRect:function(x,y,w,h){draws.push([x,y,w,h,this.fillStyle]);}};};
+Node.prototype.getContext=function(){var canvas=this;canvas.lines=[];canvas.bodies=[];return {
+  beginPath:function(){},moveTo:function(x,y){this.start=[x,y];},lineTo:function(x,y){canvas.lines.push({start:this.start,end:[x,y],color:this.strokeStyle});this.start=[x,y];},
+  stroke:function(){},fillRect:function(x,y,w,h){var body=[x,y,w,h,this.fillStyle];draws.push(body);canvas.bodies.push(body);}
+};};
 var doc={body:new Node("body"),documentElement:new Node("html"),getElementById:function(id){return nodes[id]||(nodes[id]=new Node("div"));},createElement:function(tag){return new Node(tag);}};
 var win={innerWidth:1920,innerHeight:900,addEventListener:function(){}};
 doc.getElementById("dashboard").getBoundingClientRect=function(){
   if(!geometry)return {top:0,bottom:500,height:500};
   // Approximate deliberately constrained whole-page geometry; verifies
   // pagination control flow, not the CSS engine's actual pixel measurements.
-  var tier=["","compact","dense","micro"].indexOf(nodes.dashboard.className),rowH=[51,39,31,24][tier],base=[190,140,105,80][tier];
+  var tier=["","compact","dense","micro"].indexOf(nodes.dashboard.className),rowH=[54,43,37,28][tier],base=[190,140,105,80][tier];
   if (nodes.greeting && nodes.greeting.textContent) {
     var holiday=nodes.greeting.firstChild && nodes.greeting.firstChild.className==="holiday-message";
     var greetingWidth=Math.max(8,Math.floor(holiday?nodes.greeting.firstChild.clientWidth/(mockCharWidth()*mockHolidayScale(nodes.greeting.firstChild)):(sizes[0]*.20-12)/mockCharWidth()));
@@ -82,11 +100,99 @@ payload.news.technology=rec(stories(["Semiconductor factory opens","Software fir
 draws=[];poll();
 assert.strictEqual(nodes.temperature.textContent,"-2°C");
 assert.strictEqual(nodes["market-list"].children.length,8);
-assert.ok(nodes["market-list"].textContent.indexOf("OHLC gaps: 1")>=0);
+assert.ok(nodes["market-list"].textContent.indexOf("1 gap")>=0);
 assert.ok(nodes["market-list"].textContent.indexOf("No OHLC")>=0);
 assert.strictEqual(draws.length,13); // 6 full x2 plus ANT x1; INTC has none.
 assert.ok(draws.some(function(x){return x[4]==="#7ecba4";})&&draws.some(function(x){return x[4]==="#e78b91";}));
 assert.strictEqual(links().length,7);
+function findClass(node,cls){if(node.className.split(" ").indexOf(cls)>=0)return node;for(var i=0;i<node.children.length;i++){var found=findClass(node.children[i],cls);if(found)return found;}return null;}
+function rowAt(i){return nodes["market-list"].children[i];}
+function tickValue(text){var u=text.slice(-1),n=parseFloat(text);return n*({k:1e3,M:1e6,B:1e9}[u]||1);}
+function checkAxis(i,lo,hi,first,last){
+  var upper=findClass(rowAt(i),"axis-high"),lower=findClass(rowAt(i),"axis-low");
+  assert.ok(upper && lower);
+  assert.ok(tickValue(upper.textContent)>=hi-1e-10 && tickValue(lower.textContent)<=lo+1e-10);
+  assert.ok(tickValue(upper.textContent)>tickValue(lower.textContent));
+  assert.ok(Math.abs(tickValue(upper.textContent)-Number(upper.title))<Math.max(1e-9,Math.abs(Number(upper.title))*1e-9));
+  assert.ok(Math.abs(tickValue(lower.textContent)-Number(lower.title))<Math.max(1e-9,Math.abs(Number(lower.title))*1e-9));
+  assert.strictEqual(findClass(rowAt(i),"axis-first").textContent,first);
+  assert.strictEqual(findClass(rowAt(i),"axis-last").textContent,last);
+}
+checkAxis(0,85,110,"26.12","27.12");
+checkAxis(2,85,105,"26.12","27.12"); // invalid final bar retains its x slot
+assert.strictEqual(findClass(rowAt(2),"axis-gap").title,"OHLC gaps: 1");
+assert.strictEqual(findClass(rowAt(5),"axis-high"),null);
+var savedMarkets=clone(payload.markets);
+payload.markets["BTC-USD"].value.candles=[[t-86400,98500,99500,98000,99000],[t,99000,102000,98500,101000]];
+payload.markets["BTC-USD"].value.price=101000;
+payload.markets["BTC-USD"].value.change=12.45;
+payload.markets["EURUSD=X"].value.candles=[[t-86400,1.1542,1.1551,1.1535,1.1548],[t,1.1548,1.1558,1.1540,1.1553]];
+payload.markets["EURUSD=X"].value.price=1.1553;
+payload.markets.MSFT.value.candles=[[t-86400,100,100,100,100],[t,100,100,100,100]];
+payload.markets.AAPL.value.observed_at=t-3*86400;
+payload.markets.NVDA.value.currency="EUR";
+payload.markets["^GSPC"].value.observed_at=t-3*86400;
+poll();
+checkAxis(6,98000,102000,"26.12","27.12");
+checkAxis(7,1.1535,1.1558,"26.12","27.12");
+checkAxis(4,100,100,"26.12","27.12");
+assert.strictEqual(rowAt(3).children[0].textContent,"AAPL");
+assert.strictEqual(rowAt(0).children[0].textContent,"S&P 500STALE");
+assert.ok(!nodes["market-list"].textContent.includes("Old quote"));
+assert.ok(!rowAt(6).children[2].textContent.includes("USD"));
+assert.strictEqual(rowAt(7).children[0].textContent.slice(0,7),"EUR/USD");
+assert.ok(rowAt(1).children[2].textContent.includes("EUR"));
+assert.strictEqual(payload.markets.AAPL.value.observed_at,t-3*86400);
+assert.strictEqual(payload.markets["BTC-USD"].value.currency,"USD");
+assert.ok(!fs.readFileSync(path.join(root,"index.html"),"utf8").includes("delayed quotes possible"));
+console.log("PASS axes: price bounds, UTC endpoint dates, gap, flat, FX and large values; old quote and USD cleanup");
+// EUR/USD fixture: five explicit missing slots (including endpoints),
+// two valid candles; one nonconsecutive calendar date between sessions.
+var fx=payload.markets["EURUSD=X"].value;
+var fxBars=[[t-8*86400,null,null,null,null],[t-7*86400,1.1542,1.1551,1.1535,1.1548],[t-6*86400,null,null,null,null],[t-4*86400,null,null,null,null],[t-3*86400,1.1548,1.1558,1.1540,1.1553],[t-2*86400,null,null,null,null],[t,null,null,null,null]];
+fx.candles=fxBars;
+function near(a,b){assert.ok(Math.abs(a-b)<1e-8,a+" != "+b);}
+[[1920,900],[1280,720],[1024,540],[960,540],[640,360]].forEach(function(size){
+  sizes=size;win.innerWidth=size[0];win.innerHeight=size[1];poll();
+  var row=rowAt(7),cv=row.getElementsByTagName("canvas")[0], hi=findClass(row,"axis-high"),lo=findClass(row,"axis-low");
+  var a=findClass(row,"axis-first"),b=findClass(row,"axis-last"),gap=findClass(row,"axis-gap");
+  assert.strictEqual(gap.textContent,"5 gaps");
+  assert.strictEqual(a.textContent,"19.12");assert.strictEqual(b.textContent,"27.12");
+  assert.strictEqual(cv.bodies.length,2);
+  var step=(cv.width-4)/fxBars.length;
+  function x(i){return 2+step*(i+.5);}
+  function y(value){return 12+36*(tickValue(hi.textContent)-value)/(tickValue(hi.textContent)-tickValue(lo.textContent));}
+  var grid=cv.lines.filter(function(l){return l.color==="#39404a";});
+  assert.strictEqual(grid.length,4);
+  near(grid[0].start[1],12);near(grid[0].end[1],12);
+  near(grid[1].start[1],48);near(grid[1].end[1],48);
+  near(grid[2].start[0],x(0));near(grid[3].start[0],x(6));
+  near(a.axisFraction*cv.width,x(0));near(b.axisFraction*cv.width,x(6));
+  var wicks=cv.lines.filter(function(l){return l.color!=="#39404a";});
+  [1,4].forEach(function(slot,i){
+    var bar=fxBars[slot],wick=wicks[i],body=cv.bodies[i];
+    near(wick.start[0],x(slot));near(wick.end[0],x(slot));
+    near(wick.start[1],y(bar[2]));near(wick.end[1],y(bar[3]));
+    near(body[0]+body[2]/2,x(slot));near(body[1],Math.min(y(bar[1]),y(bar[4])));
+    near(body[3],Math.max(1,Math.abs(y(bar[1])-y(bar[4]))));
+  });
+  var plot=findClass(row,"chart-plot"),padding=mockTier()===3?3:7;
+  near(parseFloat(plot.style.width),row.clientWidth*.25-padding);
+  var ax=parseFloat(a.style.left),bx=parseFloat(b.style.left),stripWidth=a.parentNode.clientWidth;
+  assert.ok(ax>=0 && bx>=ax+a.offsetWidth+3 && bx+b.offsetWidth<=stripWidth+1);
+  assert.ok(gap.offsetWidth<=gap.parentNode.firstChild.clientWidth);
+  assert.strictEqual(nodes["market-list"].children.length,8);
+  console.log("PASS actual canvas coordinates and mock label separation "+size.join("x"));
+});
+sizes=[1920,900];win.innerWidth=1920;win.innerHeight=900;
+var css=fs.readFileSync(path.join(root,"style.css"),"utf8");
+["","compact","dense","micro"].forEach(function(tier,i){
+  var prefix=tier?"."+tier+" ":"", height=[35,28,23,17][i];
+  assert.ok(new RegExp((prefix+".chart canvas").replace(/\./g,"\\.")+" \\{[^}]*height: "+height+"px").test(css));
+  assert.ok(css.indexOf(prefix+".chart-ticks { height: "+height+"px")>=0);
+});
+console.log("PASS original V2.3.1 plot widths/heights at each density tier");
+payload.markets=savedMarkets;poll();
 assert.ok(!links().some(function(n){return /celebrity/i.test(n.textContent);}));
 assert.ok(links().some(function(n){return /Baltic/.test(n.textContent);})&&links().some(function(n){return /Nordic/.test(n.textContent);}));
 setMix({geopolitics:70,technology:30});poll();
