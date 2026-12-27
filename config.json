@@ -1,0 +1,17 @@
+{
+  "watchlist": [
+    "^GSPC",
+    "NVDA",
+    "ANT",
+    "AAPL",
+    "MSFT",
+    "INTC",
+    "BTC-USD",
+    "EURUSD=X"
+  ],
+  "market_refresh_minutes": 15,
+  "weather_refresh_minutes": 15,
+  "news_refresh_minutes": 15,
+  "night_start_hour": 22,
+  "night_end_hour": 7
+}

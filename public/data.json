@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "generated_at": null,
+  "config": {
+    "watchlist": [
+      "^GSPC",
+      "NVDA",
+      "ANT",
+      "AAPL",
+      "MSFT",
+      "INTC",
+      "BTC-USD",
+      "EURUSD=X"
+    ],
+    "market_refresh_minutes": 15,
+    "weather_refresh_minutes": 15,
+    "news_refresh_minutes": 15,
+    "night_start_hour": 22,
+    "night_end_hour": 7
+  },
+  "markets": {
+    "^GSPC": {
+      "fetched_at": null,
+      "attempted_at": null,
+      "error": "Not fetched yet",
+      "value": null
+    },
+    "NVDA": {
+      "fetched_at": null,
+      "attempted_at": null,
+      "error": "Not fetched yet",
+      "value": null
+    },
+    "ANT": {
+      "fetched_at": null,
+      "attempted_at": null,
+      "error": "Not fetched yet",
+      "value": null
+    },
+    "AAPL": {
+      "fetched_at": null,
+      "attempted_at": null,
+      "error": "Not fetched yet",
+      "value": null
+    },
+    "MSFT": {
+      "fetched_at": null,
+      "attempted_at": null,
+      "error": "Not fetched yet",
+      "value": null
+    },
+    "INTC": {
+      "fetched_at": null,
+      "attempted_at": null,
+      "error": "Not fetched yet",
+      "value": null
+    },
+    "BTC-USD": {
+      "fetched_at": null,
+      "attempted_at": null,
+      "error": "Not fetched yet",
+      "value": null
+    },
+    "EURUSD=X": {
+      "fetched_at": null,
+      "attempted_at": null,
+      "error": "Not fetched yet",
+      "value": null
+    }
+  },
+  "weather": {
+    "fetched_at": null,
+    "attempted_at": null,
+    "error": "Not fetched yet",
+    "value": null
+  },
+  "news": {
+    "Top": {
+      "fetched_at": null,
+      "attempted_at": null,
+      "error": "Not fetched yet",
+      "value": null
+    },
+    "World": {
+      "fetched_at": null,
+      "attempted_at": null,
+      "error": "Not fetched yet",
+      "value": null
+    },
+    "Baltic": {
+      "fetched_at": null,
+      "attempted_at": null,
+      "error": "Not fetched yet",
+      "value": null
+    },
+    "Nordic": {
+      "fetched_at": null,
+      "attempted_at": null,
+      "error": "Not fetched yet",
+      "value": null
+    }
+  }
+}

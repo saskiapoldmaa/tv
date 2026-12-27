@@ -1,0 +1,32 @@
+LOCAL TEST REPORT, 27 December 2026 (Tallinn)
+
+Passed: 11 Python unit tests (Python available locally; Python 3.9 syntax
+also checked), including 5 workflow-state tests. Simulated successive
+fresh checkouts with successful feeds, partial failure (ANT, weather,
+Nordic RSS), total failure, and successful recovery. The tests verified
+that original values, fetched_at and observation/article timestamps stayed
+unchanged on failure while attempted_at and error were updated.
+First run with total outage: all records null/unavailable, no false values.
+Public JSON fallback after artifact expiry, invalid/failed restore refusal,
+newest artifact selection (exclude expired/other branch/fork), passed.
+Tests use mock providers and state APIs; no GitHub request or deployment.
+
+Passed: Node-based ES5 UI logic, eight rows, all eight stale quote labels,
+stale weather, seven stale feed labels, unavailable data, headline expiry,
+night mode, Tallinn DST, connection loss. This is not a browser render.
+
+Passed: locally parsed workflow YAML, checked default-branch restriction,
+15-minute cron and dispatch, scopes, public-only package, restore before
+refresh before state backup before deployment, empty JSON seed and exact
+watchlist. No actionlint present; the workflow has not run on GitHub.
+Official actions and API behavior were checked against GitHub documentation.
+No credentials configured and no repository/settings modified.
+
+Viewport: target is 1920x900 CSS pixels. Compact monospace, smaller header,
+denser market rows and two-column headline layout; no hidden overflow.
+Chrome executable unavailable (launcher exists, browser binary missing).
+Available separate browser cannot open a private local candidate; no public
+preview or network/security change was made. Actual viewport height is NOT
+measured, and very long seven-headline combinations may scroll rather than
+clip. README includes the exact read-only Chrome viewport measurement.
+No existing dashboard files changed. No software installed or published.

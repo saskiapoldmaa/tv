@@ -1,0 +1,100 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #080b10; color: #e4e9ef; font-family: Arial, Helvetica, sans-serif; font-size: 18px; }
+#dashboard { max-width: 1700px; margin: 0 auto; padding: 3.3% 4% 1.4%; }
+.top { display: table; width: 100%; table-layout: fixed; padding: 0 0 2.1%; border-bottom: 1px solid #262d37; }
+.clock-block, .weather-block { display: table-cell; vertical-align: middle; }
+.clock-block { width: 65%; }
+.clock { font-size: 126px; font-size: 10.15vw; font-weight: 400; letter-spacing: -0.065em; line-height: 0.98; font-variant-numeric: tabular-nums; }
+.date { margin-top: 12px; font-size: 23px; color: #a0aabc; }
+.weather-block { text-align: right; }
+.section-label { color: #a0aabc; font-size: 16px; letter-spacing: 0.12em; }
+.temperature { font-size: 56px; font-size: 4.6vw; line-height: 1.15; margin: 5px 0; }
+.muted, .subheading, .small-note, .status { color: #9aa6b6; }
+.muted { font-size: 17px; }
+.status { font-size: 13px; margin-top: 4px; }
+.content { display: table; width: 100%; table-layout: fixed; padding: 2.2% 0 1.4%; }
+.markets, .news { display: table-cell; vertical-align: top; }
+.markets { width: 45%; padding-right: 3%; }
+.news { width: 55%; padding-left: 3%; border-left: 1px solid #262d37; }
+h1 { font-size: 23px; font-weight: 500; margin: 0 0 7px; }
+.subheading { font-size: 15px; margin: 0 0 12px; }
+.market-row { display: table; table-layout: fixed; width: 100%; padding: 12px 0; border-bottom: 1px solid #222831; }
+.market-row > div { display: table-cell; vertical-align: middle; }
+.stock-symbol { width: 32%; font-size: 20px; font-weight: bold; overflow-wrap: break-word; word-wrap: break-word; }
+.stock-symbol small { font-size: 12px; color: #9aa6b6; display: block; font-weight: normal; padding-top: 5px; }
+.chart { width: 22%; padding-right: 8px; }
+.chart canvas { width: 100%; height: 30px; display: block; }
+.price { width: 27%; text-align: right; font-size: 20px; white-space: normal; }
+.change { width: 19%; text-align: right; font-size: 19px; white-space: nowrap; }
+.up { color: #7ecba4; }
+.down { color: #e78b91; }
+.stale { color: #d6b17b !important; }
+.headline { border-bottom: 1px solid #222831; padding: 11px 0; }
+.headline a { color: #e4e9ef; font-size: 19px; line-height: 1.32; text-decoration: none; }
+.headline a:hover, .headline a:focus { text-decoration: underline; }
+.headline-meta { margin-top: 5px; color: #9aa6b6; font-size: 14px; }
+.small-note { font-size: 13px; margin-top: 12px; line-height: 1.4; }
+.footer { border-top: 1px solid #222831; padding-top: 9px; color: #8994a5; font-size: 12px; overflow: hidden; }
+#mode { float: right; }
+body.night { background: #030405; color: #737c88; }
+body.night .clock { color: #929ba6; }
+body.night .date, body.night .muted, body.night .section-label, body.night .subheading,
+body.night .small-note, body.night .status, body.night .stock-symbol small,
+body.night .headline-meta, body.night .footer { color: #5e6975; }
+body.night .headline a { color: #79838e; }
+body.night .up { color: #44775d; }
+body.night .down { color: #86555a; }
+body.night .stale { color: #897451 !important; }
+body.night .top, body.night .news, body.night .market-row, body.night .headline, body.night .footer { border-color: #161b20; }
+body.night canvas { opacity: .48; }
+@media (min-width: 1500px) { .clock { font-size: 150px; } .temperature { font-size: 72px; } .stock-symbol,.price,.change,.headline a { font-size: 23px; } .market-row,.headline { padding: 14px 0; } }
+@media (max-width: 850px) { #dashboard { padding: 4%; } .content,.markets,.news { display: block; width: 100%; } .markets,.news { padding: 0; border: 0; } .news { margin-top: 24px; } .clock { font-size: 74px; font-size: 13vw; } .date { font-size: 16px; } .temperature { font-size: 36px; } .muted,.subheading { font-size: 14px; } .stock-symbol,.price,.change,.headline a { font-size: 17px; } }
+
+/* Compact TV layout. CSS tables + inline blocks work without CSS Grid/Flexbox.
+   No viewport-height lock or content clipping: small screens can scroll. */
+html, body { font-family: Consolas, "Liberation Mono", "Courier New", monospace; }
+#dashboard { max-width: 1860px; padding: 22px 30px 14px; }
+.top { padding-bottom: 14px; }
+.clock { font-size: 116px; letter-spacing: -0.055em; line-height: 0.98; }
+.date { margin-top: 7px; font-size: 21px; }
+.temperature { font-size: 62px; margin: 3px 0; }
+.content { padding: 16px 0 12px; }
+.markets { width: 43%; padding-right: 22px; }
+.news { width: 57%; padding-left: 24px; }
+h1 { font-size: 22px; margin-bottom: 5px; }
+.subheading { margin-bottom: 8px; }
+.market-row { padding: 7px 0; }
+.stock-symbol, .price, .change { font-size: 20px; }
+.stock-symbol { width: 33%; }
+.stock-symbol small { padding-top: 3px; font-size: 13px; line-height: 1.2; }
+.chart { width: 19%; }
+.chart canvas { height: 27px; }
+.price { width: 29%; }
+.price .status { margin-top: 2px; }
+.change { width: 19%; }
+#news-list { font-size: 0; }
+.headline { display: inline-block; width: 50%; vertical-align: top; padding: 9px 14px 10px 0; min-height: 96px; }
+.headline:nth-child(even) { padding-right: 0; padding-left: 14px; }
+.headline a { font-size: 19px; line-height: 1.28; overflow-wrap: break-word; word-wrap: break-word; }
+.headline-meta { font-size: 13px; line-height: 1.25; margin-top: 5px; overflow-wrap: break-word; word-wrap: break-word; }
+.small-note { margin-top: 9px; }
+.footer { padding-top: 8px; overflow: visible; }
+.footer:after { display: block; content: ""; clear: both; }
+@media (max-width: 1250px) {
+  #dashboard { padding: 20px; }
+  .clock { font-size: 94px; }
+  .headline, .headline:nth-child(even) { display: block; width: 100%; padding: 9px 0; min-height: 0; }
+  .market-row { padding: 8px 0; }
+  .stock-symbol, .price, .change, .headline a { font-size: 17px; }
+}
+@media (max-width: 850px) {
+  #dashboard { padding: 4%; }
+  .clock { font-size: 74px; font-size: 13vw; }
+  .date { font-size: 16px; }
+  .temperature { font-size: 36px; }
+  .markets, .news { padding: 0; width: 100%; }
+  .news { margin-top: 24px; }
+  .stock-symbol, .price, .change, .headline a { font-size: 16px; }
+  .stock-symbol small { font-size: 12px; }
+  .chart { padding-right: 4px; }
+}

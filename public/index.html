@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Bedside dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="dashboard">
+  <div class="top">
+    <div class="clock-block">
+      <div id="clock" class="clock">--:--</div>
+      <div id="date" class="date">Tallinn time</div>
+    </div>
+    <div class="weather-block">
+      <div class="section-label">TALLINN</div>
+      <div id="temperature" class="temperature">—</div>
+      <div id="weather-detail" class="muted">Weather unavailable</div>
+      <div id="weather-status" class="status">Waiting for data</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="markets">
+      <h1>Markets</h1>
+      <div class="subheading">Daily change · one-month charts</div>
+      <div id="market-list"><p class="muted">Waiting for data</p></div>
+      <div class="small-note">Yahoo Finance · delayed quotes possible</div>
+    </div>
+    <div class="news">
+      <h1>Global headlines</h1>
+      <div class="subheading">Past 24 hours · world, Baltic &amp; Nordic security</div>
+      <div id="news-list"><p class="muted">Waiting for data</p></div>
+      <div id="news-status" class="small-note"></div>
+    </div>
+  </div>
+  <div class="footer">
+    <span id="connection">Waiting for data snapshot</span>
+    <span id="mode">Day mode</span>
+  </div>
+</div>
+<noscript>JavaScript is required to update this dashboard.</noscript>
+<script src="app.js"></script>
+</body>
+</html>
