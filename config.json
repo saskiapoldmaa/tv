@@ -12,6 +12,19 @@
   "market_refresh_minutes": 15,
   "weather_refresh_minutes": 15,
   "news_refresh_minutes": 15,
-  "night_start_hour": 22,
-  "night_end_hour": 7
+  "night_start_hour": 23,
+  "night_end_hour": 7,
+  "news_mix": {
+    "general": 43,
+    "geopolitics": 57,
+    "business": 0,
+    "technology": 0,
+    "science": 0,
+    "health": 0,
+    "entertainment": 0,
+    "sports": 0
+  },
+  "night_brightness_percent": 20,
+  "morning_start_hour": 6,
+  "morning_end_hour": 9
 }

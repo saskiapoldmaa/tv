@@ -9,11 +9,12 @@
 </head>
 <body>
 <div id="dashboard">
-  <div class="top">
+  <div id="top" class="top">
     <div class="clock-block">
       <div id="clock" class="clock">--:--</div>
       <div id="date" class="date">Tallinn time</div>
     </div>
+    <div id="greeting" class="greeting-block"></div>
     <div class="weather-block">
       <div class="section-label">TALLINN</div>
       <div id="temperature" class="temperature">—</div>
@@ -24,13 +25,11 @@
   <div class="content">
     <div class="markets">
       <h1>Markets</h1>
-      <div class="subheading">Daily change · one-month charts</div>
       <div id="market-list"><p class="muted">Waiting for data</p></div>
-      <div class="small-note">Yahoo Finance · delayed quotes possible</div>
+      <div class="small-note">Yahoo Finance · 1M daily candles · delayed quotes possible</div>
     </div>
     <div class="news">
       <h1>Global headlines</h1>
-      <div class="subheading">Past 24 hours · world, Baltic &amp; Nordic security</div>
       <div id="news-list"><p class="muted">Waiting for data</p></div>
       <div id="news-status" class="small-note"></div>
     </div>

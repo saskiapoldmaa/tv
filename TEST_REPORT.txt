@@ -1,32 +1,97 @@
-LOCAL TEST REPORT, 27 December 2026 (Tallinn)
+V2.2 GOOD MORNING UPDATE — 27 December 2026
 
-Passed: 11 Python unit tests (Python available locally; Python 3.9 syntax
-also checked), including 5 workflow-state tests. Simulated successive
-fresh checkouts with successful feeds, partial failure (ANT, weather,
-Nordic RSS), total failure, and successful recovery. The tests verified
-that original values, fetched_at and observation/article timestamps stayed
-unchanged on failure while attempted_at and error were updated.
-First run with total outage: all records null/unavailable, no false values.
-Public JSON fallback after artifact expiry, invalid/failed restore refusal,
-newest artifact selection (exclude expired/other branch/fork), passed.
-Tests use mock providers and state APIs; no GitHub request or deployment.
+PASS — All 18 Python tests and the full Node display-logic suite.
+Exact TV-local greeting boundaries: 05:59:59 hidden; 06:00:00 visible;
+06:59:59 visible at 20% opacity; 07:00:00 visible at normal brightness;
+08:59:59 visible; 09:00:00 hidden. Simulated UTC+2 and UTC-5, independent
+Tallinn displayed clock, custom interval, equal-hour disable, old snapshot
+fallback, and invalid-hour rejection. Header DOM ordering checked:
+clock, greeting, weather; all inside the dimmed dashboard, before markets.
+Mock geometry at 1920x900, 1280x720, 960x540 and 640x360 with greeting
+visible, all eight rows, long headlines and complete rotation passed.
+The greeting uses a normal-flow table cell and smaller density-tier fonts.
+Header fit is re-measured immediately when the greeting appears/disappears.
+No real browser or physical TV measured in this update. No live-feed tests
+or deployment. No workflow changes.
+Changed for V2.2: config.json, update.py, public/data.json, public/index.html,
+public/app.js, public/style.css, tests/test_browser_logic.js,
+tests/test_candidate.py, README.txt, TEST_REPORT.txt.
 
-Passed: Node-based ES5 UI logic, eight rows, all eight stale quote labels,
-stale weather, seven stale feed labels, unavailable data, headline expiry,
-night mode, Tallinn DST, connection loss. This is not a browser render.
+Prior report follows (historical; test suites rerun above):
+===========================================================
+V2.1 NIGHT-MODE UPDATE — 27 December 2026
 
-Passed: locally parsed workflow YAML, checked default-branch restriction,
-15-minute cron and dispatch, scopes, public-only package, restore before
-refresh before state backup before deployment, empty JSON seed and exact
-watchlist. No actionlint present; the workflow has not run on GitHub.
-Official actions and API behavior were checked against GitHub documentation.
-No credentials configured and no repository/settings modified.
+PASS — All 17 Python tests and the Node display-logic suite rerun.
+Exact local-time boundaries: 22:59:59 normal; 23:00:00 dim; midnight dim;
+06:59:59 dim; 07:00:00 normal. Simulated UTC+2 and UTC-5 to prove the
+night schedule uses TV local time and the displayed Tallinn clock is
+independent. Custom daytime interval, adjustable 35% opacity, equal-hours
+disable, missing-brightness fallback (20%) and invalid-hour/dim validation
+also passed. No feed or browser installation/network test in this update.
+CSS composites the dashboard over pure black at 20% by default, adjustable
+5–100% in config.json. Actual emitted light, contrast on the physical TV,
+its local clock/timezone and LCD backlight cannot be measured here.
+Changed for V2.1: config.json, update.py, public/data.json, public/app.js,
+public/style.css, tests/test_browser_logic.js, tests/test_candidate.py,
+README.txt, TEST_REPORT.txt. No workflow modification or deployment.
 
-Viewport: target is 1920x900 CSS pixels. Compact monospace, smaller header,
-denser market rows and two-column headline layout; no hidden overflow.
-Chrome executable unavailable (launcher exists, browser binary missing).
-Available separate browser cannot open a private local candidate; no public
-preview or network/security change was made. Actual viewport height is NOT
-measured, and very long seven-headline combinations may scroll rather than
-clip. README includes the exact read-only Chrome viewport measurement.
-No existing dashboard files changed. No software installed or published.
+Previous V2 test report (historical results; those tests reran above):
+===============================================================
+REVIEW TEST REPORT — 27 December 2026 (Tallinn)
+
+PASS — 16 Python tests.
+- Exact OHLC arrays parsed; incomplete, inconsistent and absent fields become
+  explicit gaps; metadata quote can display without OHLC; mismatched
+  provider symbol rejected.
+- Config validation rejects decimals, negative/over-100, bool/string/null,
+  incorrect sum, missing/extra category, duplicate/malformed ticker.
+- Changed order/list through real refresh control flow, mocked Yahoo
+  payloads: GOODX returns its own 123 quote, BADX gets mismatched ANT payload
+  and remains unavailable; removed ANT absent. Generated snapshot passed
+  to Node display test, which confirmed visible GOODX and missing BADX.
+- Fresh runner success, partial/total outage, recovery, first run without
+  data, fallback after expiry and refusal to overwrite on invalid restore.
+- Legacy close-only snapshots accepted; invalid candle values rejected;
+  previously fetched same-symbol candles and timestamps retained on failure.
+
+PASS — Node ES5 DOM/canvas mock tests.
+- All eight rows, real field mapping, red/green, gaps, no chart for legacy
+  close-only data; stale, outage and article expiry, Tallinn clock/DST.
+- Default news mix, 70/30 changed mix (5 and 2), exclusion of zero-weight
+  entertainment including cross-feed duplicate, scarcity redistribution,
+  no substitution from zero-weight categories, invalid mix.
+- Mock layout/rotation at 1920x900, 1280x720, 960x540 and 640x360 with very
+  long full titles. Complete title text across pages and eight market rows.
+  The geometry is simulated, NOT actual CSS/browser rendering. Real
+  measurements, font rasterization, exact TV viewport and legibility remain
+  unverified; use the README's Mac check. No guarantee on tiny viewports.
+
+PASS — workflow parsed as YAML; schedule/manual/push paths, actual default-
+branch guard, per-ref serialized concurrency and minimal scopes checked.
+Python 3.9 syntax parsed; Node syntax checked. Font file identified as Press
+Start 2P; TTF signature and accompanying SIL OFL text verified. Both unwanted
+subtitles removed. GitHub Actions not executed; no deployment attempted.
+
+LIVE DATA — earlier read-only retrieval of the already-published page's
+CSS and data.json succeeded: CSS matched prior candidate; eight stock rows
+were present in its JSON, so hidden rows were likely a layout problem. New
+updater live-feed attempt was interrupted by environment policy blocking
+news.google.com; no complete new snapshot was written. Real OHLC retrieval
+and new topic RSS availability have NOT been verified in this session.
+No invented data in the candidate. Existing site and original unchanged.
+
+CHANGED FILES compared with prior Pages candidate
+  config.json                sole editable ticker order and news weights
+  update.py                  Yahoo OHLC parsing, topic RSS, config validation
+  pages_state.py             legacy snapshot migration and OHLC validation
+  public/data.json           regenerated blank seed, new feed records
+  public/app.js              candles, news weights, fit tiers/page rotation
+  public/style.css           compact layout, self-hosted font, density tiers
+  public/index.html          remove requested subtitles
+  public/fonts/PressStart2P-Regular.ttf   new font from Google Fonts
+  public/fonts/OFL.txt       new accompanying license
+  .github/workflows/pages.yml default-branch push support, per-ref concurrency
+  tests/test_candidate.py    new offline integration/validation tests
+  tests/test_browser_logic.js updated display/mix/viewport simulations
+  README.txt, TEST_REPORT.txt review instructions and results
+  Existing .gitignore and earlier test files unchanged.
