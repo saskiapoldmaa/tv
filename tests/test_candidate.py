@@ -98,6 +98,32 @@ class CandidateTests(unittest.TestCase):
         self.assertLess(html.index('id="dashboard"'),html.index('id="greeting"'))
         self.assertLess(html.index('id="greeting"'),html.index('class="content"'))
 
+    def test_holiday_configuration_and_asset(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"config.json"
+            with patch.object(update,"CONFIG",p):
+                cfg=copy.deepcopy(CFG)
+                for bad in (None, {}, [{"date":"02-30","message":"Bad"}],
+                            [{"date":"11:sun:0","message":"Bad"}],
+                            [{"date":"easter+61","message":"Bad"}],
+                            [{"date":"11-10","message":"  "}],
+                            [{"date":"11-10","message":123}]):
+                    cfg["holiday_greetings"]=bad;p.write_text(json.dumps(cfg))
+                    with self.assertRaises(ValueError):update.read_config()
+                valid=[{"date":"02-29","message":"Leap"},
+                       {"date":"11:sun:2","message":"Head isadepäeva!"},
+                       {"date":"11-10","message":"Head mardipäeva!"},
+                       {"date":"easter-47","message":"Head vastlapäeva!"}]
+                cfg["holiday_greetings"]=valid;p.write_text(json.dumps(cfg))
+                self.assertEqual(update.read_config()["holiday_greetings"],valid)
+                del cfg["holiday_greetings"];p.write_text(json.dumps(cfg))
+                self.assertEqual(update.read_config()["holiday_greetings"],[])
+        png=(ROOT/"public/sun.png").read_bytes()
+        self.assertEqual(png[:8],b"\x89PNG\r\n\x1a\n")
+        self.assertEqual((int.from_bytes(png[16:20],"big"),int.from_bytes(png[20:24],"big")),(18,18))
+        snapshot=json.loads((ROOT/"public/data.json").read_text());snapshot["generated_at"]=T
+        pages_state.validate(snapshot)
+
     def test_changed_watchlist_through_updater_and_display(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/"config.json";out=Path(d)/"data.json"

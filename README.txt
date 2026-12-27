@@ -1,9 +1,10 @@
-BEDSIDE TV DASHBOARD — REVIEW CANDIDATE V2.2, NOT DEPLOYED
+BEDSIDE TV DASHBOARD — REVIEW CANDIDATE V2.3 PATCH, NOT DEPLOYED
 For existing GitHub Pages project https://saskiapoldmaa.github.io/tv/
 The original Streamlit app and previous static/Pages bundles are untouched.
 
 LOCAL MAC REVIEW (Python 3.9.6+; no additional packages)
-Extract the ZIP, cd to tv_dashboard_pages_v2_2 in Terminal.
+Extract the patch into a COPY of your existing V2.2 TV project.
+Open that complete copy in Terminal (this ZIP is not a standalone site).
 Terminal 1: python3 update.py --watch
 Terminal 2: python3 -m http.server 8000 --bind 127.0.0.1 --directory public
 Open http://127.0.0.1:8000 in Chrome, preferably at 100% zoom. Stop with Ctrl+C.
@@ -13,14 +14,14 @@ One-time fetch: python3 update.py (nonzero on all-provider failure; writes
 the snapshot anyway). No autostart or installation required.
 
 FUTURE GITHUB UPDATE — NOT PERFORMED
-Review the candidate and existing repo first. If you decide to use it, copy
-the contents of this directory into the existing TV repository root,
-including .github/workflows/pages.yml and public/fonts/. Preserve the
-repository's existing Pages source (GitHub Actions) and environment.
-Do not put this candidate in the original Streamlit repository.
-Commit the replacement files together, including config.json and the
-blank public/data.json seed. The workflow restores the prior artifact or
-published snapshot before updating. No state commits are made by Actions.
+Review these changed files against your existing V2.2 TV repository root.
+Copy the files at their matching paths; keep all other files, including the
+unchanged workflow and self-hosted font. Do not use the Streamlit repository.
+If you customized config.json, merge the new holiday_greetings key rather
+than replacing your settings. public/data.json is an empty generated seed,
+not an edit target; the workflow restores the prior artifact or published
+snapshot before refreshing and publishing the config. No state commits
+are made by Actions. Commit the reviewed patch together.
 A relevant default-branch push will refresh and deploy automatically;
 schedule and Run workflow (manual dispatch) remain available.
 
@@ -101,13 +102,92 @@ The value is CSS opacity, not a measured luminance or hardware backlight
 control. Check the TV's timezone and actual panel brightness; LCD backlight
 may remain on. Very dim small text may be difficult to read at a distance;
 raise the setting if necessary.
-Good morning: appears in the header between the clock and weather from
+Good morning!: appears in the header between the clock and weather from
 06:00 inclusive until 09:00 exclusive in the TV browser's local time.
 Edit morning_start_hour and morning_end_hour in config.json (integer hours
 0–23; equal disables; midnight-wrapping intervals also supported). The
 greeting stays inside the dimmed dashboard: by default 06:00–07:00 is dim,
 07:00–09:00 normal. It is hidden outside the interval, not an overlay.
 Header and full news pagination are re-measured at the transitions.
+
+HOLIDAY GREETINGS — config.json / holiday_greetings
+During the same device-local morning interval, the holiday message REPLACES
+Good morning! (and its small, locally served 18x18 pixel sun). Non-holidays
+retain the English greeting and sun. All messages remain inside the dimming
+layer. Each matching message is shown for 15 seconds, in config order, with
+exact duplicate greetings collapsed. E.g., 10 November 2030 alternates
+Head isadepäeva! and Head mardipäeva! at 06:00:00 and 06:00:15. Header fit
+is remeasured when the text changes. No holiday message outside the interval.
+
+Edit this list in config.json via GitHub's pencil/Edit and commit. Each entry
+has exactly two keys, "date" and "message". Formats:
+  MM-DD       fixed date (e.g. 11-10); 02-29 only matches leap years.
+  MM:sun:2    second Sunday of given month; sun through sat, 1 through 5.
+  easter      Gregorian Western Easter Sunday (calculated each year).
+  easter-47   47 calendar days before Easter (Shrove Tuesday).
+  easter+49   49 calendar days after Easter (Pentecost).
+Offsets are limited to +/-60. Messages 1–80 characters; maximum 80 entries.
+Remove an entry to disable it, or use [] to disable all holiday messages.
+Prefer short wording to fit the TV. Invalid settings fail before publication.
+The existing push trigger refreshes config; the browser polls every 30s.
+A legacy snapshot without this list continues to show the ordinary greeting.
+
+Default entries (20 dates, including the national day and 11 public
+holidays, plus selected national and traditional observances):
+  11:sun:2    Head isadepäeva!
+  05:sun:2    Head emadepäeva!
+  01-01       Head uut aastat!
+  02-24       Head vabariigi aastapäeva!
+  easter-2    Rahulikku suurt reedet!
+  easter      Häid lihavõttepühi!
+  05-01       Head kevadpüha!
+  easter+49   Häid nelipühi!
+  06-23       Head võidupüha!
+  06-24       Head jaanipäeva!
+  08-20       Head taasiseseisvumispäeva!
+  12-24       Rahulikku jõululaupäeva!
+  12-25       Häid jõule!
+  12-26       Häid jõule!
+  11-10       Head mardipäeva!
+  11-25       Head kadripäeva!
+  easter-47   Head vastlapäeva!
+  03-14       Head emakeelepäeva!
+  06-04       Head Eesti lipu päeva!
+  09:sun:2    Head vanavanemate päeva!
+
+Sources for date rules and Estonian spelling (phrasing composed for this
+dashboard, not official quotations):
+- State Chancellery, public holidays:
+  https://www.riigikantselei.ee/riiklikud-sumbolid-preemiad-ja-tahtpaevad/puhad-ja-tahtpaevad/riigipuhad
+- State Chancellery, national observances:
+  https://www.riigikantselei.ee/riiklikud-sumbolid-preemiad-ja-tahtpaevad/puhad-ja-tahtpaevad/riiklikud-tahtpaevad
+- Father's Day (second Sunday of November):
+  https://riigikantselei.ee/uudised/isadepaeval-heiskame-eesti-lipud
+- Estonian Literary Museum folklore calendar BERTA:
+  https://folklore.ee/Berta/tahtpaev-mardipaev.php
+  https://folklore.ee/Berta/tahtpaev-kadripaev.php
+  https://folklore.ee/Berta/tahtpaev-vastlapaev.php
+- US Naval Observatory Gregorian Easter algorithm:
+  https://aa.usno.navy.mil/faq/easter
+- Easter offsets: https://www.timeanddate.com/calendar/determining-easter-date.html
+- Institute of the Estonian Language, holiday spelling:
+  https://eki.ee/teatmik/keelenouvakk/kuidas-kirjutada-puhasid/
+
+TIMEZONE AND DST
+The visible Tallinn clock is unchanged. It computes UTC+2 in winter
+and UTC+3 in summer, with transitions at 01:00 UTC on the last Sundays
+in March and October under the current EU rules. That algorithm needs
+updating if legislation changes. The actual instant relies on the TV's
+accurate system time. Greeting dates/hours and night dimming independently
+use native device-local Date fields (not a fixed offset or Tallinn time).
+Set the TV to automatic date/time, correct local timezone and automatic
+DST if available (Europe/Tallinn for an Estonian TV). The local schedules
+follow the TV's timezone database; incorrect settings or obsolete DST
+rules can produce incorrect local greetings/dimming. In 2027 Easter
+Sunday falls on Tallinn's spring time-change day; this is handled.
+No timezone API, browser Intl feature or network clock required.
+
+
 Yahoo Finance daily OHLC from range=1mo&interval=1d. Green/red/neutral
 candles indicate close above/below/equal open; high/low draw the wick.
 Incomplete/inconsistent/nonfinite OHLC sessions are left blank and labeled

@@ -34,6 +34,40 @@
     var end = october.getTime() - october.getUTCDay() * 86400000;
     return new Date(ms + (ms >= start && ms < end ? 3 : 2) * 3600000);
   }
+  /* Gregorian Easter: J.-M. Oudin integer algorithm, US Naval Observatory.
+     Use UTC for calendar arithmetic only, after extracting TV-local date. */
+  function easterUTC(y) {
+    function q(n) { return n < 0 ? Math.ceil(n) : Math.floor(n); }
+    var c = q(y/100), n = y%19, k = q((c-17)/25);
+    var i = c-q(c/4)-q((c-k)/3)+19*n+15;
+    i = i%30;
+    i -= q(i/28)*(1-q(i/28)*q(29/(i+1))*q((21-n)/11));
+    var j = (y+q(y/4)+i+2-c+q(c/4))%7, l = i-j;
+    var m = 3+q((l+40)/44), d = l+28-31*q(m/4);
+    return Date.UTC(y,m-1,d);
+  }
+  function localHolidayMessages(now, cfg) {
+    var list = cfg.holiday_greetings;
+    if (!Array.isArray(list)) { return []; } // old cached v2.2 snapshot
+    var y = now.getFullYear(), month = now.getMonth()+1, day = now.getDate();
+    var localDate = Date.UTC(y,month-1,day), week = new Date(localDate).getUTCDay();
+    var fixed = pad(month)+"-"+pad(day), names = ["sun","mon","tue","wed","thu","fri","sat"];
+    var out = [], easter = null;
+    for (var i=0; i<list.length; i++) {
+      var entry = list[i];
+      if (!entry || typeof entry.date !== "string" || typeof entry.message !== "string" || !entry.message) { continue; }
+      var rule=entry.date, match=rule===fixed, nth=/^(\d\d):(sun|mon|tue|wed|thu|fri|sat):([1-5])$/.exec(rule);
+      var move=/^easter(?:([+-][0-9]{1,2}))?$/.exec(rule);
+      if (nth) { match=Number(nth[1])===month && nth[2]===names[week] && Number(nth[3])===Math.floor((day-1)/7)+1; }
+      if (move && Math.abs(Number(move[1]||0))<=60 && y>=1583) {
+        if (easter===null) { easter=easterUTC(y); }
+        match=localDate===easter+Number(move[1]||0)*86400000;
+      }
+      if (match && out.indexOf(entry.message)===-1) { out.push(entry.message); }
+    }
+    return out;
+  }
+  var lastGreeting = null, lastGreetingSun = false;
   function updateClock() {
     // The visible clock stays Tallinn time, while the dim schedule follows
     // the device's configured local time (including its local DST changes).
@@ -58,10 +92,24 @@
     var morning = morningStart !== morningEnd && (morningStart > morningEnd ?
       localHour >= morningStart || localHour < morningEnd : localHour >= morningStart && localHour < morningEnd);
     var top = id("top"), greetingClass = morning ? "top greeting-active" : "top";
-    var changed = top.className !== greetingClass;
+    var holidays = morning ? localHolidayMessages(now,cfg) : [];
+    if (holidays.length) { greetingClass += " holiday-active"; }
+    // Start with the first configured match at the start of the interval,
+    // then alternate every 15 seconds so same-date holidays are never lost.
+    var elapsed = (localHour*3600+now.getMinutes()*60+now.getSeconds()-morningStart*3600+86400)%86400;
+    var message = !morning ? "" : holidays.length ? holidays[Math.floor(elapsed/15)%holidays.length] : "Good morning!";
+    var showSun = morning && !holidays.length;
+    var changed = top.className !== greetingClass || lastGreeting !== message || lastGreetingSun !== showSun;
     if (changed) {
       top.className = greetingClass;
-      text(id("greeting"), morning ? "Good morning" : "");
+      var greeting = id("greeting");
+      text(greeting,holidays.length ? "" : message);
+      if (holidays.length) { greeting.appendChild(el("span","holiday-message",message)); }
+      if (showSun) {
+        var sun = el("img","greeting-sun");
+        sun.src = "sun.png"; sun.alt = ""; greeting.appendChild(sun);
+      }
+      lastGreeting = message; lastGreetingSun = showSun;
     }
     return changed;
   }
@@ -317,6 +365,26 @@
     var h = typeof window !== "undefined" ? window.innerHeight : 0;
     return [w || doc.clientWidth || 1920,h || doc.clientHeight || 900];
   }
+  // Fit the longest unbroken holiday word using the actual rendered width.
+  // Reset on every density/viewport change; never resize the ordinary sun.
+  function fitHoliday() {
+    var message = id("greeting").firstChild;
+    if (!message || message.className !== "holiday-message") { return; }
+    var size = 100;
+    message.style.fontSize = "";
+    message.style.wordWrap = "normal";
+    message.style.overflowWrap = "normal";
+    while (message.clientWidth && message.scrollWidth > message.clientWidth && size > 65) {
+      size -= 5;
+      message.style.fontSize = size + "%";
+    }
+    // Exceptional custom single words can be much longer than the built-in
+    // greetings. Prefer a visible wrap over microscopic text or clipping.
+    if (message.clientWidth && message.scrollWidth > message.clientWidth) {
+      message.style.wordWrap = "break-word";
+      message.style.overflowWrap = "break-word";
+    }
+  }
   function fits() {
     var root = id("dashboard"), size = viewport();
     if (!root.getBoundingClientRect) { return true; }
@@ -362,8 +430,8 @@
     text(id("news-status"),"News 999/999 · " + feedStatus);
     clear(node);
     var tier = density(), root = id("dashboard");
-    root.className = tiers[tier];
-    while (!fits() && tier < tiers.length-1) { root.className = tiers[++tier]; }
+    root.className = tiers[tier]; fitHoliday();
+    while (!fits() && tier < tiers.length-1) { root.className = tiers[++tier]; fitHoliday(); }
     pages = [];
     if (!items.length) {
       pageIndex = 0;

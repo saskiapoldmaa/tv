@@ -26,5 +26,87 @@
   },
   "night_brightness_percent": 20,
   "morning_start_hour": 6,
-  "morning_end_hour": 9
+  "morning_end_hour": 9,
+  "holiday_greetings": [
+    {
+      "date": "11:sun:2",
+      "message": "Head isadepäeva!"
+    },
+    {
+      "date": "05:sun:2",
+      "message": "Head emadepäeva!"
+    },
+    {
+      "date": "01-01",
+      "message": "Head uut aastat!"
+    },
+    {
+      "date": "02-24",
+      "message": "Head vabariigi aastapäeva!"
+    },
+    {
+      "date": "easter-2",
+      "message": "Rahulikku suurt reedet!"
+    },
+    {
+      "date": "easter",
+      "message": "Häid lihavõttepühi!"
+    },
+    {
+      "date": "05-01",
+      "message": "Head kevadpüha!"
+    },
+    {
+      "date": "easter+49",
+      "message": "Häid nelipühi!"
+    },
+    {
+      "date": "06-23",
+      "message": "Head võidupüha!"
+    },
+    {
+      "date": "06-24",
+      "message": "Head jaanipäeva!"
+    },
+    {
+      "date": "08-20",
+      "message": "Head taasiseseisvumispäeva!"
+    },
+    {
+      "date": "12-24",
+      "message": "Rahulikku jõululaupäeva!"
+    },
+    {
+      "date": "12-25",
+      "message": "Häid jõule!"
+    },
+    {
+      "date": "12-26",
+      "message": "Häid jõule!"
+    },
+    {
+      "date": "11-10",
+      "message": "Head mardipäeva!"
+    },
+    {
+      "date": "11-25",
+      "message": "Head kadripäeva!"
+    },
+    {
+      "date": "easter-47",
+      "message": "Head vastlapäeva!"
+    },
+    {
+      "date": "03-14",
+      "message": "Head emakeelepäeva!"
+    },
+    {
+      "date": "06-04",
+      "message": "Head Eesti lipu päeva!"
+    },
+    {
+      "date": "09:sun:2",
+      "message": "Head vanavanemate päeva!"
+    }
+  ]
 }

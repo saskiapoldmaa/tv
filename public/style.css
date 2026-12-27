@@ -11,9 +11,15 @@ html, body { margin: 0; padding: 0; background: #080b10; color: #e4e9ef; font-fa
 .clock-block, .weather-block { display: table-cell; vertical-align: middle; }
 .clock-block { width: 60%; }
 /* A normal-flow table cell between clock and weather, not an overlay. */
-.greeting-block { display: none; width: 20%; padding: 0 6px; vertical-align: middle; text-align: center; font-size: 22px; line-height: 1.2; color: #a0aabc; word-wrap: break-word; }
+.greeting-block { display: none; width: 20%; padding: 0 6px; vertical-align: middle; text-align: center; font-size: 23px; line-height: 1.2; color: #a0aabc; word-wrap: break-word; overflow-wrap: break-word; }
 .top.greeting-active .clock-block { width: 49%; }
 .top.greeting-active .greeting-block { display: table-cell; }
+/* Holiday text gets extra room from the clock cell only. Ordinary greeting
+   and weather keep their original widths and sizes. Wrap at word boundaries. */
+.top.holiday-active .clock-block { width: 41%; }
+.top.holiday-active .greeting-block { width: 28%; }
+.holiday-message { display: block; word-wrap: normal; overflow-wrap: normal; word-break: normal; }
+.greeting-sun { display: inline-block; width: 1em; height: 1em; margin-left: .25em; vertical-align: -.15em; image-rendering: pixelated; }
 .clock, h1 { font-family: "Press Start 2P", Fixedsys, "Lucida Console", "Courier New", monospace; font-weight: normal; }
 .clock { font-size: 92px; line-height: 1.13; letter-spacing: -.065em; }
 .date { margin-top: 5px; font-size: 19px; color: #a0aabc; line-height: 1.2; }
@@ -63,7 +69,7 @@ body.night #dashboard { opacity: .20; }
 .compact .top { padding-bottom: 8px; }
 .compact .clock { font-size: 66px; }
 .compact .date { font-size: 15px; margin-top: 3px; }
-.compact .greeting-block { font-size: 17px; padding: 0 4px; }
+.compact .greeting-block { font-size: 18px; padding: 0 4px; }
 .compact .temperature { font-size: 42px; }
 .compact .section-label, .compact .muted { font-size: 13px; }
 .compact .content { padding: 9px 0 6px; }
@@ -86,7 +92,7 @@ body.night #dashboard { opacity: .20; }
 .dense .top { padding-bottom: 5px; }
 .dense .clock { font-size: 48px; }
 .dense .date { font-size: 12px; margin-top: 2px; }
-.dense .greeting-block { font-size: 14px; padding: 0 3px; }
+.dense .greeting-block { font-size: 15px; padding: 0 3px; }
 .dense .temperature { font-size: 32px; }
 .dense .section-label, .dense .muted, .dense .status { font-size: 11px; }
 .dense .content { padding: 6px 0 4px; }
@@ -108,7 +114,7 @@ body.night #dashboard { opacity: .20; }
 .micro .top { padding-bottom: 3px; }
 .micro .clock { font-size: 34px; }
 .micro .date { font-size: 10px; margin-top: 1px; }
-.micro .greeting-block { font-size: 11px; padding: 0 2px; }
+.micro .greeting-block { font-size: 12px; padding: 0 2px; }
 .micro .temperature { font-size: 25px; }
 .micro .section-label, .micro .muted, .micro .status { font-size: 10px; }
 .micro .content { padding: 4px 0 3px; }
@@ -128,7 +134,7 @@ body.night #dashboard { opacity: .20; }
 @media (max-width: 420px) {
   .micro .clock { font-size: 26px; }
   .micro .temperature { font-size: 20px; }
-  .micro .greeting-block { font-size: 10px; }
+  .micro .greeting-block { font-size: 11px; }
 }
 @media (max-width: 620px) and (orientation: portrait) {
   .content, .markets, .news { display: block; width: 100% !important; }
