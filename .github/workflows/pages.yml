@@ -1,0 +1,83 @@
+name: Refresh and publish bedside dashboard
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+# Only the default branch may publish. One entire workflow at a time; never
+# cancel an active deploy. GitHub may coalesce pending runs.
+permissions: {}
+concurrency:
+  group: bedside-pages
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Read existing Pages configuration
+        id: pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: false
+      - name: Locate prior state
+        id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 pages_state.py locate
+      - name: Download prior snapshot
+        if: steps.state.outputs.artifact_id != ''
+        uses: actions/download-artifact@v5
+        with:
+          name: bedside-snapshot-v1
+          run-id: ${{ steps.state.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/bedside-state
+      - name: Restore state or initialize
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+          PRIOR_STATE: ${{ steps.state.outputs.artifact_id != '' && format('{0}/bedside-state/data.json', runner.temp) || '' }}
+        run: python3 pages_state.py restore
+      - name: Refresh upstream feeds
+        run: |
+          python3 update.py --publish
+          python3 pages_state.py verify
+      - name: Save state before attempting deployment
+        uses: actions/upload-artifact@v4
+        with:
+          name: bedside-snapshot-v1
+          path: public/data.json
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+      - name: Package only public files
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v4
