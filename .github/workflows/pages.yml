@@ -4,12 +4,19 @@ on:
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+  push:
+    paths:
+      - 'config.json'
+      - 'update.py'
+      - 'pages_state.py'
+      - 'public/**'
+      - '.github/workflows/pages.yml'
 
 # Only the default branch may publish. One entire workflow at a time; never
 # cancel an active deploy. GitHub may coalesce pending runs.
 permissions: {}
 concurrency:
-  group: bedside-pages
+  group: bedside-pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
