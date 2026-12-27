@@ -73,7 +73,12 @@ def validate(snapshot):
         raise ValueError("Snapshot missing markets/news")
     # Validate all records, including those whose provider failed.
     chosen = [(markets.get(s), "market", s) for s in watchlist]
-    chosen += [(news.get(s), "news", s) for s in update.FEEDS]
+    # Previous deployed v1 snapshots have only the four legacy feeds.
+    # Absent new feeds are initialized by refresh; never require them for restore.
+    if "news_mix" in snapshot["config"]:
+        update.validate_mix(snapshot["config"]["news_mix"])
+    chosen += [(news.get(s), "news", s) for s in update.FEEDS
+               if "news_mix" in snapshot["config"] or s in update.LEGACY_FEEDS or s in news]
     chosen.append((snapshot.get("weather"), "weather", None))
     for record, kind, key in chosen:
         if not isinstance(record, dict) or not {"value", "fetched_at", "attempted_at", "error"} <= record.keys():
@@ -95,6 +100,20 @@ def validate(snapshot):
               or not update.number(value.get("price" if kind == "market" else "temperature"))
               or (kind == "market" and value.get("provider_symbol") != key)):
             raise ValueError("Invalid observation")
+        if kind == "market" and "candles" in value:
+            bars = value["candles"]
+            if not isinstance(bars, list) or len(bars) > 32:
+                raise ValueError("Invalid candle history")
+            previous = 0
+            for bar in bars:
+                if not isinstance(bar, list) or len(bar) != 5 or not update.epoch(bar[0]) or bar[0] <= previous:
+                    raise ValueError("Invalid candle timestamp")
+                previous = bar[0]
+                o, h, l, c = bar[1:]
+                if all(n is None for n in (o, h, l, c)):
+                    continue
+                if not all(update.number(n) for n in (o, h, l, c)) or not l <= min(o, c) <= max(o, c) <= h:
+                    raise ValueError("Invalid OHLC values")
     # Reject NaN/Infinity anywhere.
     json.dumps(snapshot, allow_nan=False)
     return snapshot

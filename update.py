@@ -27,29 +27,54 @@ FEEDS = {
     "Baltic": GOOGLE + "/search?" + urlencode(dict(EDITION, q="(Estonia OR Latvia OR Lithuania OR Baltic Sea) (Russia OR NATO OR security OR military OR sabotage) when:1d")),
     "Nordic": GOOGLE + "/search?" + urlencode(dict(EDITION, q="(Finland OR Sweden OR Norway OR Denmark OR Arctic) (Russia OR NATO OR security OR military OR sabotage) when:1d")),
 }
-DEFAULT = {"watchlist": ["^GSPC", "NVDA", "ANT", "AAPL", "MSFT", "INTC", "BTC-USD", "EURUSD=X"],
-           "market_refresh_minutes": 15, "weather_refresh_minutes": 15,
-           "news_refresh_minutes": 15, "night_start_hour": 22, "night_end_hour": 7}
+# Google News topic sections; mixed Top/World feeds are also classified
+# against these section headlines in the browser. All are fetched even at
+# zero weight to identify overlaps in the mixed Top feed.
+TOPICS = {"business": "BUSINESS", "technology": "TECHNOLOGY",
+          "science": "SCIENCE", "health": "HEALTH",
+          "entertainment": "ENTERTAINMENT", "sports": "SPORTS"}
+for topic, section in TOPICS.items():
+    FEEDS[topic] = GOOGLE + "/headlines/section/topic/" + section + "?" + urlencode(EDITION)
+NEWS_CATEGORIES = ("general", "geopolitics", *TOPICS)
+LEGACY_FEEDS = ("Top", "World", "Baltic", "Nordic")
+DEFAULT = {"market_refresh_minutes": 15, "weather_refresh_minutes": 15,
+           "news_refresh_minutes": 15, "night_start_hour": 23, "night_end_hour": 7, "night_brightness_percent": 20,
+           "morning_start_hour": 6, "morning_end_hour": 9}
 
 
 def now():
     return int(time.time())
 
 
+def validate_mix(mix):
+    if (not isinstance(mix, dict) or set(mix) != set(NEWS_CATEGORIES)
+            or any(type(v) is not int or not 0 <= v <= 100 for v in mix.values())
+            or sum(mix.values()) != 100):
+        raise ValueError("news_mix must contain every named category, integer percentages 0-100, totaling 100")
+
+
 def read_config():
     config = dict(DEFAULT, **json.loads(CONFIG.read_text(encoding="utf-8")))
-    if not isinstance(config["watchlist"], list):
+    if not isinstance(config.get("watchlist"), list):
         raise ValueError("watchlist must be a JSON list")
-    symbols = list(dict.fromkeys(str(s).strip().upper() for s in config["watchlist"]))
+    if any(not isinstance(s, str) for s in config["watchlist"]):
+        raise ValueError("Each watchlist symbol must be a string")
+    symbols = [s.strip().upper() for s in config["watchlist"]]
+    if len(set(symbols)) != len(symbols):
+        raise ValueError("Duplicate watchlist symbol")
     if len(symbols) > 12 or any(not re.fullmatch(r"[A-Z0-9.^=_/-]{1,24}", s) for s in symbols):
         raise ValueError("Use up to 12 valid Yahoo Finance symbols")
     config["watchlist"] = symbols
+    validate_mix(config.get("news_mix"))
     for key in ("market_refresh_minutes", "weather_refresh_minutes", "news_refresh_minutes"):
         if not isinstance(config[key], int) or not 1 <= config[key] <= 1440:
             raise ValueError(key + " must be an integer from 1 to 1440")
-    for key in ("night_start_hour", "night_end_hour"):
-        if not isinstance(config[key], int) or not 0 <= config[key] <= 23:
+    for key in ("night_start_hour", "night_end_hour", "morning_start_hour", "morning_end_hour"):
+        if type(config[key]) is not int or not 0 <= config[key] <= 23:
             raise ValueError(key + " must be an integer from 0 to 23")
+    brightness = config["night_brightness_percent"]
+    if type(brightness) is not int or not 5 <= brightness <= 100:
+        raise ValueError("night_brightness_percent must be a whole number from 5 to 100")
     return config
 
 
@@ -81,11 +106,29 @@ def parse_market(payload, expected_symbol=None):
     if expected_symbol is not None and resolved_symbol != expected_symbol:
         raise ValueError("Provider did not confirm requested symbol " + expected_symbol +
                          " (returned " + str(resolved_symbol) + ")")
-    times = result["timestamp"]
-    closes = result["indicators"]["quote"][0]["close"]
+    times = result.get("timestamp") or []
+    quotes = (result.get("indicators") or {}).get("quote") or []
+    quote_data = quotes[0] if quotes and isinstance(quotes[0], dict) else {}
+    def series(field):
+        values = quote_data.get(field)
+        return values if isinstance(values, list) else []
+    def at(field, index):
+        values = series(field)
+        return values[index] if index < len(values) else None
+    closes = series("close")
     pairs = [(int(t), float(c)) for t, c in zip(times, closes) if epoch(t) and number(c)]
-    if not pairs:
-        raise ValueError("No market history")
+    # Keep a slot for each provider session; incomplete/invalid bars are
+    # explicit gaps. Never fill O/H/L from close or from neighbouring bars.
+    candles = {}
+    for i, t in enumerate(times):
+        if not epoch(t):
+            continue
+        o, h, l, c = (at(field, i) for field in ("open", "high", "low", "close"))
+        if all(number(n) for n in (o, h, l, c)) and l <= min(o, c) <= max(o, c) <= h:
+            candles[int(t)] = [int(t), float(o), float(h), float(l), float(c)]
+        else:
+            candles[int(t)] = [int(t), None, None, None, None]
+    candles = [candles[t] for t in sorted(candles)][-32:]
     pairs.sort()
     zone_name = meta.get("exchangeTimezoneName")
     try:
@@ -96,9 +139,14 @@ def parse_market(payload, expected_symbol=None):
     def day(t):
         return datetime.fromtimestamp(t, zone).date()
 
-    last_time, last_price = pairs[-1]
     quote_time = meta.get("regularMarketTime")
     quote_price = meta.get("regularMarketPrice")
+    if pairs:
+        last_time, last_price = pairs[-1]
+    elif epoch(quote_time) and number(quote_price):
+        last_time, last_price = int(quote_time), float(quote_price)
+    else:
+        raise ValueError("No usable market quote or daily close")
     change = None
     # Compare the last daily observation to the preceding daily observation.
     # If quote metadata is newer, match the exchange-local trading date.
@@ -112,7 +160,7 @@ def parse_market(payload, expected_symbol=None):
     return {"price": last_price, "change": change, "observed_at": last_time,
             "currency": str(meta.get("currency") or ""),
             "provider_symbol": resolved_symbol,
-            "history": [c for _, c in pairs][-32:]}
+            "history": [c for _, c in pairs][-32:], "candles": candles}
 
 
 def market(symbol):
@@ -163,13 +211,13 @@ def news(url):
             published = int(date.timestamp())
         except (ValueError, TypeError, OverflowError):
             continue
-        if not title or urlparse(link).scheme not in ("https", "http"):
+        if not title or len(title) > 1500 or urlparse(link).scheme not in ("https", "http"):
             continue
         if not 0 <= now() - published < 86400:
             continue
         if title.endswith(" - " + source):
             title = title[:-(len(source) + 3)]
-        output.append({"title": title[:350], "source": source[:100], "url": link,
+        output.append({"title": title, "source": source[:100], "url": link,
                        "published_at": published})
         if len(output) == 25:
             break
@@ -219,6 +267,8 @@ def refresh(force=False):
     tasks = []
     for symbol in cfg["watchlist"]:
         old = (previous.get("markets") or {}).get(symbol) or empty_record()
+        if old.get("value") is not None and old["value"].get("provider_symbol") != symbol:
+            old = empty_record()
         result["markets"][symbol] = old
         if force or due(old, cfg["market_refresh_minutes"]):
             tasks.append(("markets", symbol, old, lambda symbol=symbol: market(symbol)))

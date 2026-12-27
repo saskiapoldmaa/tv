@@ -2,9 +2,10 @@
 (function () {
   "use strict";
   var snapshot = null, transportError = false, loading = false;
-  var defaults = {watchlist: ["^GSPC", "NVDA", "ANT", "AAPL", "MSFT", "INTC", "BTC-USD", "EURUSD=X"],
+  var defaults = {watchlist: [],
     market_refresh_minutes: 15, weather_refresh_minutes: 15, news_refresh_minutes: 15,
-    night_start_hour: 22, night_end_hour: 7};
+    night_start_hour: 23, night_end_hour: 7, night_brightness_percent: 20,
+    morning_start_hour: 6, morning_end_hour: 9};
   var names = {"^GSPC":"S&P 500", "^IXIC":"NASDAQ", "^DJI":"Dow Jones", "BTC-USD":"Bitcoin", "EURUSD=X":"EUR/USD"};
   var days = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
   var months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -34,13 +35,35 @@
     return new Date(ms + (ms >= start && ms < end ? 3 : 2) * 3600000);
   }
   function updateClock() {
-    var d = tallinn(new Date().getTime()), h = d.getUTCHours(), cfg = config();
+    // The visible clock stays Tallinn time, while the dim schedule follows
+    // the device's configured local time (including its local DST changes).
+    var now = new Date(), d = tallinn(now.getTime()), h = d.getUTCHours(), cfg = config();
+    var localHour = now.getHours();
     var start = cfg.night_start_hour, end = cfg.night_end_hour;
-    var night = start !== end && (start > end ? h >= start || h < end : h >= start && h < end);
+    var brightness = cfg.night_brightness_percent;
+    if (!finite(start) || start < 0 || start > 23 || Math.floor(start) !== start) { start = defaults.night_start_hour; }
+    if (!finite(end) || end < 0 || end > 23 || Math.floor(end) !== end) { end = defaults.night_end_hour; }
+    if (!finite(brightness) || brightness < 5 || brightness > 100) { brightness = defaults.night_brightness_percent; }
+    var night = start !== end && (start > end ? localHour >= start || localHour < end : localHour >= start && localHour < end);
     text(id("clock"), pad(h) + ":" + pad(d.getUTCMinutes()));
     text(id("date"), days[d.getUTCDay()] + ", " + d.getUTCDate() + " " + months[d.getUTCMonth()] + " " + d.getUTCFullYear());
     document.body.className = night ? "night" : "";
-    text(id("mode"), night ? "Night mode" : "Day mode");
+    if (document.documentElement) { document.documentElement.className = night ? "night" : ""; }
+    var dashboard = id("dashboard"), opacity = night ? String(brightness/100) : "";
+    if (dashboard.style && dashboard.style.opacity !== opacity) { dashboard.style.opacity = opacity; }
+    text(id("mode"), night ? "Night mode · " + brightness + "%" : "Day mode");
+    var morningStart = cfg.morning_start_hour, morningEnd = cfg.morning_end_hour;
+    if (!finite(morningStart) || morningStart < 0 || morningStart > 23 || Math.floor(morningStart) !== morningStart) { morningStart = defaults.morning_start_hour; }
+    if (!finite(morningEnd) || morningEnd < 0 || morningEnd > 23 || Math.floor(morningEnd) !== morningEnd) { morningEnd = defaults.morning_end_hour; }
+    var morning = morningStart !== morningEnd && (morningStart > morningEnd ?
+      localHour >= morningStart || localHour < morningEnd : localHour >= morningStart && localHour < morningEnd);
+    var top = id("top"), greetingClass = morning ? "top greeting-active" : "top";
+    var changed = top.className !== greetingClass;
+    if (changed) {
+      top.className = greetingClass;
+      text(id("greeting"), morning ? "Good morning" : "");
+    }
+    return changed;
   }
   function age(timestamp) {
     if (!finite(timestamp)) { return "unknown"; }
@@ -89,22 +112,42 @@
     s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
     return s.join(".");
   }
-  function graph(node, values, color) {
-    if (!values || values.length < 2) { return; }
-    var c = el("canvas"), ctx;
-    c.width = 120; c.height = 36;
-    try { ctx = c.getContext && c.getContext("2d"); } catch (e) { return; }
-    if (!ctx) { return; }
-    var low = Math.min.apply(null, values), high = Math.max.apply(null, values);
-    if (!finite(low) || !finite(high)) { return; }
-    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.beginPath();
-    for (var i = 0; i < values.length; i++) {
-      if (!finite(values[i])) { return; }
-      var x = 2 + 116 * i / (values.length - 1);
-      var y = high === low ? 18 : 32 - 28 * (values[i] - low) / (high - low);
-      if (i === 0) { ctx.moveTo(x,y); } else { ctx.lineTo(x,y); }
+  function graph(node, bars) {
+    var c = el("canvas"), ctx, valid = [], low = Infinity, high = -Infinity, i, b;
+    if (!Array.isArray(bars) || !bars.length) {
+      node.appendChild(el("span","chart-note stale","No OHLC")); return;
     }
-    ctx.stroke(); node.appendChild(c);
+    // Keep invalid provider sessions as blank spaces. Never synthesize colors,
+    // prices or missing candle fields from the close-only legacy history.
+    for (i = 0; i < bars.length; i++) {
+      b = bars[i];
+      if (Array.isArray(b) && b.length === 5 && finite(b[0]) && finite(b[1]) &&
+          finite(b[2]) && finite(b[3]) && finite(b[4]) &&
+          b[3] <= Math.min(b[1],b[4]) && b[2] >= Math.max(b[1],b[4])) {
+        valid[i] = b; low = Math.min(low,b[3]); high = Math.max(high,b[2]);
+      }
+    }
+    if (!finite(low) || !finite(high)) {
+      node.appendChild(el("span","chart-note stale","No OHLC")); return;
+    }
+    c.width = 300; c.height = 60;
+    try { ctx = c.getContext && c.getContext("2d"); } catch (e) {}
+    if (!ctx) { node.appendChild(el("span","chart-note","Chart unavailable")); return; }
+    var step = (c.width - 4) / bars.length, width = Math.max(2,Math.floor(step * 0.64));
+    function y(n) { return high === low ? 30 : 3 + 54 * (high - n) / (high - low); }
+    var gaps = 0;
+    for (i = 0; i < bars.length; i++) {
+      b = valid[i]; if (!b) { gaps++; continue; }
+      var x = 2 + step * (i + .5), top = Math.min(y(b[1]),y(b[4])), bottom = Math.max(y(b[1]),y(b[4]));
+      var color = b[4] > b[1] ? "#7ecba4" : b[4] < b[1] ? "#e78b91" : "#9aa6b6";
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(x,y(b[2])); ctx.lineTo(x,y(b[3])); ctx.stroke();
+      // A doji is rendered as a one-pixel horizontal mark, not a fabricated price range.
+      ctx.fillRect(x-width/2,top,width,Math.max(1,bottom-top));
+    }
+    c.title = "Daily open/high/low/close, one month" + (gaps ? " · missing sessions: " + gaps : "");
+    node.appendChild(c);
+    if (gaps) { node.appendChild(el("span","chart-note stale","OHLC gaps: " + gaps)); }
   }
   function renderMarkets() {
     var node = id("market-list"), markets = snapshot && snapshot.markets || {}, cfg = config();
@@ -115,7 +158,7 @@
       var row = el("div","market-row"), label = el("div","stock-symbol",names[symbol] || symbol);
       var chart = el("div","chart"), price = el("div","price","—"), delta = el("div","change","—");
       var old = stale(r, cfg.market_refresh_minutes);
-      if (!v || !finite(v.price)) {
+      if (!v || v.provider_symbol !== symbol || !finite(v.price)) {
         label.appendChild(el("small","stale","Unavailable"));
       } else {
         var oldQuote = !finite(v.observed_at) || seconds() - v.observed_at > 36 * 3600;
@@ -127,7 +170,7 @@
           text(delta, (v.change > 0 ? "+" : "") + v.change.toFixed(2) + "%");
           delta.className = "change" + (v.change > 0 ? " up" : v.change < 0 ? " down" : "");
         }
-        graph(chart, v.history, v.change > 0 ? "#7ecba4" : v.change < 0 ? "#e78b91" : "#8794a4");
+        graph(chart, v.candles);
       }
       row.appendChild(label); row.appendChild(chart); row.appendChild(price); row.appendChild(delta); node.appendChild(row);
     }
@@ -142,58 +185,237 @@
     }
     return aw.length > 4 && bw.length > 4 && common / Math.max(aw.length,bw.length) >= 0.78;
   }
+  var categories = ["general","geopolitics","business","technology","science","health","entertainment","sports"];
+  var topicFeeds = ["business","technology","science","health","entertainment","sports"];
+  var geoFeeds = ["World","Baltic","Nordic"];
+  var feedNames = ["Top","World","Baltic","Nordic"].concat(topicFeeds);
+  var patterns = {
+    entertainment: /\b(celebrity|celebrities|actor|actress|movie|film festival|box office|grammy|oscars|pop star|music album|reality show)\b/i,
+    sports: /\b(football|soccer|basketball|tennis|cricket|hockey|olympics|nfl|nba|premier league|champions league|formula 1)\b/i,
+    geopolitics: /\b(nato|ukraine|russia|military|ceasefire|sanctions|geopolitic\w*|missile|airspace|diplomat\w*|defence|defense|invasion|armed conflict|war|troops)\b/i,
+    technology: /\b(software|semiconductor|artificial intelligence|cybersecurity|smartphone|chipmaker)\b/i,
+    science: /\b(telescope|astronom\w*|physics|scientists|space mission)\b/i,
+    health: /\b(vaccine|pandemic|hospital|disease|public health)\b/i,
+    business: /\b(stock market|earnings|inflation|interest rates|merger|acquisition)\b/i
+  };
+  function mixSettings() {
+    var mix = config().news_mix, total = 0, i, n;
+    if (mix) {
+      for (i = 0; i < categories.length; i++) {
+        n = mix[categories[i]];
+        if (!finite(n) || Math.floor(n) !== n || n < 0 || n > 100) { return null; }
+        total += n;
+      }
+      return total === 100 ? mix : null;
+    }
+    // Compatibility ONLY for a cached v1 snapshot, before a successful v2 refresh.
+    if (snapshot) { return {general:43,geopolitics:57,business:0,technology:0,science:0,health:0,entertainment:0,sports:0}; }
+    return null;
+  }
   function selectNews(feeds) {
-    var categories = ["Top","World","Baltic","Nordic"];
-    var order = ["Top","World","Baltic","Nordic","Top","World","Top"];
-    var cursors = {}, selected = [], seen = [], i;
-    for (i = 0; i < categories.length; i++) { cursors[categories[i]] = 0; }
-    function take(category) {
-      var record = feeds[category], items = record && record.value || [];
-      while (cursors[category] < items.length) {
-        var item = items[cursors[category]++], key = cleanTitle(item.title), duplicate = false;
-        if (!key || !finite(item.published_at) || seconds() - item.published_at < 0 || seconds() - item.published_at >= 86400 ||
-            !/^https?:\/\//i.test(item.url)) { continue; }
-        for (var n = 0; n < seen.length; n++) { if (sameTitle(key,seen[n])) { duplicate = true; break; } }
-        if (duplicate) { continue; }
-        seen.push(key); selected.push({item:item, category:category, record:record}); return true;
+    var mix = mixSettings(); if (!mix) { return []; }
+    var prepared = {}, pools = {}, used = {}, quotas = {}, seen = [], selected = [], i, j, k;
+    function recent(item) {
+      return item && typeof item.title === "string" && finite(item.published_at) &&
+        seconds() - item.published_at >= 0 && seconds() - item.published_at < 86400 &&
+        /^https?:\/\//i.test(item.url);
+    }
+    for (i = 0; i < feedNames.length; i++) {
+      var f = feedNames[i], record = feeds[f], list = record && Array.isArray(record.value) ? record.value : [];
+      prepared[f] = [];
+      for (j = 0; j < list.length; j++) {
+        if (recent(list[j])) { prepared[f].push({item:list[j], key:cleanTitle(list[j].title), feed:f, record:record}); }
+      }
+    }
+    function matches(key, sources) {
+      for (var a = 0; a < sources.length; a++) {
+        var entries = prepared[sources[a]];
+        for (var b = 0; b < entries.length; b++) { if (sameTitle(key,entries[b].key)) { return true; } }
       }
       return false;
     }
-    for (i = 0; i < order.length; i++) { take(order[i]); }
-    while (selected.length < order.length) {
-      var found = false;
-      for (i = 0; i < categories.length; i++) { if (take(categories[i])) { found = true; break; } }
-      if (!found) { break; }
+    function classify(entry) {
+      // Dedicated section membership wins; exact/fuzzy overlap and keywords
+      // classify mixed feeds. Priority is fixed to resolve multi-topic articles.
+      var priority = ["entertainment","sports","technology","science","health","business"];
+      for (var a = 0; a < priority.length; a++) {
+        if (entry.feed === priority[a] || matches(entry.key,[priority[a]])) { return priority[a]; }
+      }
+      for (var b = 0; b < priority.length; b++) {
+        if (patterns[priority[b]].test(entry.item.title)) { return priority[b]; }
+      }
+      if (geoFeeds.indexOf(entry.feed) !== -1 || patterns.geopolitics.test(entry.item.title) || matches(entry.key,geoFeeds)) { return "geopolitics"; }
+      return "general";
+    }
+    for (i = 0; i < feedNames.length; i++) {
+      var entries = prepared[feedNames[i]];
+      for (j = 0; j < entries.length; j++) { entries[j].category = classify(entries[j]); }
+    }
+    // Assemble ranked candidates, preserving the regional preference World,
+    // Baltic, Nordic, World, then mixed Top when it supplies more geo stories.
+    function pool(category) {
+      var order = category === "geopolitics" ? ["World","Baltic","Nordic","World","Top"] :
+        category === "general" ? ["Top"] : [category,"Top","World","Baltic","Nordic"];
+      var indices = {}, out = [], progressed = true;
+      while (progressed) {
+        progressed = false;
+        for (var a = 0; a < order.length; a++) {
+          var f = order[a], entries = prepared[f], ix = indices[f] || 0;
+          while (ix < entries.length) {
+            var e = entries[ix++]; indices[f] = ix;
+            if (e.category === category) { out.push(e); progressed = true; break; }
+          }
+        }
+      }
+      return out;
+    }
+    var slots = 7, remainder = [], assigned = 0;
+    for (i = 0; i < categories.length; i++) {
+      var cat = categories[i], exact = slots * mix[cat] / 100;
+      quotas[cat] = Math.floor(exact); assigned += quotas[cat];
+      remainder.push({category:cat, remainder:exact-quotas[cat], index:i});
+      pools[cat] = mix[cat] > 0 ? pool(cat) : []; used[cat] = 0;
+    }
+    remainder.sort(function(a,b){return b.remainder-a.remainder || a.index-b.index;});
+    for (i = 0; assigned < slots; i++) {
+      if (mix[remainder[i].category] > 0) { quotas[remainder[i].category]++; assigned++; }
+    }
+    function take(cat) {
+      while (pools[cat].length) {
+        var e = pools[cat].shift(), duplicate = false;
+        for (var a = 0; a < seen.length; a++) { if (sameTitle(e.key,seen[a])) { duplicate = true; break; } }
+        if (duplicate) { continue; }
+        seen.push(e.key); selected.push(e); used[cat]++; return true;
+      }
+      return false;
+    }
+    // Round-robin the allocated categories, then redistribute scarce slots
+    // using largest weighted deficit, but ONLY among positive-weight pools.
+    var progress = true;
+    while (progress && selected.length < slots) {
+      progress = false;
+      for (i = 0; i < categories.length; i++) {
+        k = categories[i];
+        if (used[k] < quotas[k] && take(k)) { progress = true; }
+      }
+    }
+    while (selected.length < slots) {
+      var ranked = categories.filter(function(cat){return mix[cat] > 0 && pools[cat].length;});
+      ranked.sort(function(a,b){
+        return ((selected.length+1)*mix[b]/100-used[b])-((selected.length+1)*mix[a]/100-used[a]) ||
+          categories.indexOf(a)-categories.indexOf(b);
+      });
+      if (!ranked.length) { break; }
+      for (i = 0; i < ranked.length; i++) { if (take(ranked[i])) { break; } }
+      if (i === ranked.length) { break; }
     }
     return selected;
   }
-  function renderNews() {
-    var node = id("news-list"), feeds = snapshot && snapshot.news || {};
-    var items = selectNews(feeds), categories = ["Top","World","Baltic","Nordic"], unavailable = 0, i;
-    clear(node);
-    for (i = 0; i < categories.length; i++) {
-      if (stale(feeds[categories[i]], config().news_refresh_minutes)) { unavailable++; }
-    }
-    if (!items.length) { node.appendChild(el("p","muted",unavailable ? "No recent headlines available" : "No headlines in the past 24 hours")); }
-    for (i = 0; i < items.length; i++) {
-      var entry = items[i], item = entry.item, row = el("div","headline");
-      var link = el("a","",item.title);
+  function viewport() {
+    var doc = document.documentElement || {};
+    var w = typeof window !== "undefined" ? window.innerWidth : 0;
+    var h = typeof window !== "undefined" ? window.innerHeight : 0;
+    return [w || doc.clientWidth || 1920,h || doc.clientHeight || 900];
+  }
+  function fits() {
+    var root = id("dashboard"), size = viewport();
+    if (!root.getBoundingClientRect) { return true; }
+    var bounds = root.getBoundingClientRect();
+    // Rect is independent of scroll position; include everything, not just news.
+    var height = finite(bounds.height) ? bounds.height : bounds.bottom - bounds.top;
+    return height <= size[1] - 2 && (!root.scrollWidth || root.scrollWidth <= size[0] + 1);
+  }
+  function density() {
+    var size = viewport();
+    return size[0] >= 1500 && size[1] >= 790 ? 0 : size[0] >= 1100 && size[1] >= 620 ? 1 :
+      size[0] >= 800 && size[1] >= 460 ? 2 : 3;
+  }
+  var tiers = ["","compact","dense","micro"], pages = [], pageIndex = 0, feedStatus = "";
+  function drawPage(entries) {
+    var node = id("news-list"); clear(node);
+    for (var i = 0; i < entries.length; i++) {
+      var entry = entries[i], item = entry.item, row = el("div","headline" + (entries.length === 1 ? " full" : ""));
+      var link = el("a","",entry.fragment !== undefined ? entry.fragment : item.title);
+      if (entry.fragment !== undefined) { link.title = item.title; }
       link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer";
       row.appendChild(link);
-      var old = stale(entry.record, config().news_refresh_minutes);
+      var old = stale(entry.record,config().news_refresh_minutes);
       row.appendChild(el("div","headline-meta" + (old ? " stale" : ""),
-        (old ? "STALE FEED · " : "") + item.source + " · " + age(item.published_at) + " · " + entry.category));
+        (old ? "STALE FEED · " : "") + item.source + " · " + age(item.published_at) + " · " + entry.feed + (entry.part ? " · Part " + entry.part : "")));
       node.appendChild(row);
     }
-    text(id("news-status"), unavailable ? unavailable + "/4 feeds stale or unavailable" : "Google News · top and regional feeds");
+  }
+  function showPage() {
+    if (!pages.length) { return; }
+    if (pageIndex >= pages.length) { pageIndex = 0; }
+    drawPage(pages[pageIndex]);
+    text(id("news-status"), (pages.length > 1 ? "News " + (pageIndex+1) + "/" + pages.length + " · " : "") + feedStatus);
+  }
+  function renderNews() {
+    var node = id("news-list"), feeds = snapshot && snapshot.news || {}, items = selectNews(feeds), unavailable = 0, i;
+    for (i = 0; i < feedNames.length; i++) {
+      if (stale(feeds[feedNames[i]],config().news_refresh_minutes)) { unavailable++; }
+    }
+    feedStatus = unavailable ? unavailable + "/" + feedNames.length + " feeds stale or unavailable" : "Google News · past 24h";
     id("news-status").className = "small-note" + (unavailable ? " stale" : "");
+    // Reserve space for the longest page counter while measuring.
+    text(id("news-status"),"News 999/999 · " + feedStatus);
+    clear(node);
+    var tier = density(), root = id("dashboard");
+    root.className = tiers[tier];
+    while (!fits() && tier < tiers.length-1) { root.className = tiers[++tier]; }
+    pages = [];
+    if (!items.length) {
+      pageIndex = 0;
+      node.appendChild(el("p","muted",!mixSettings() && snapshot ? "News mix invalid or unavailable" : "No recent headlines available"));
+      text(id("news-status"),feedStatus); return;
+    }
+    // Measure the actual rendered whole dashboard. Keep every selected title.
+    // If a single long title is too tall, paginate the original text itself,
+    // preferring word boundaries; the link retains the complete original title.
+    // If even the market-only layout cannot fit, scrolling is the last resort.
+    var page = [], baselineFits = fits();
+    function fragment(entry, value, part) {
+      return {item:entry.item, key:entry.key, feed:entry.feed, record:entry.record,
+        category:entry.category, fragment:value, part:part};
+    }
+    for (i = 0; i < items.length; i++) {
+      var trial = page.concat([items[i]]);
+      drawPage(trial);
+      if (fits()) { page = trial; continue; }
+      if (page.length) { pages.push(page); page = []; }
+      drawPage([items[i]]);
+      if (fits() || !baselineFits) { page = [items[i]]; continue; }
+      var remaining = items[i].item.title, part = 0;
+      while (remaining.length) {
+        var lo = 1, hi = remaining.length, best = 0;
+        while (lo <= hi) {
+          var mid = Math.floor((lo + hi)/2);
+          drawPage([fragment(items[i],remaining.slice(0,mid),"999/999")]);
+          if (fits()) { best = mid; lo = mid+1; } else { hi = mid-1; }
+        }
+        if (!best) { pages.push([fragment(items[i],remaining,String(++part))]); break; }
+        if (best < remaining.length) {
+          var boundary = remaining.lastIndexOf(" ",best);
+          if (boundary > best/2) { best = boundary+1; }
+        }
+        pages.push([fragment(items[i],remaining.slice(0,best),String(++part))]);
+        remaining = remaining.slice(best);
+      }
+    }
+    if (page.length) { pages.push(page); }
+    showPage();
+  }
+  function rotateNews() {
+    if (pages.length > 1) { pageIndex = (pageIndex+1) % pages.length; showPage(); }
   }
   function render() {
-    updateClock(); renderWeather(); renderMarkets(); renderNews();
+    updateClock(); renderWeather(); renderMarkets();
     var s = snapshot, node = id("connection"), old = !s || transportError || !finite(s.generated_at) ||
       seconds() - s.generated_at > Math.min(config().market_refresh_minutes,config().weather_refresh_minutes,config().news_refresh_minutes) * 120 + 60;
     text(node, !s ? "Data snapshot unavailable" : (transportError ? "Connection failed · retained snapshot · " : old ? "STALE SNAPSHOT · " : "Snapshot published ") + age(s.generated_at));
     node.className = old ? "stale" : "";
+    renderNews();
   }
   function poll() {
     if (loading) { return; }
@@ -219,5 +441,15 @@
       xhr.send(null);
     } catch (e) { finish(false); }
   }
-  render(); poll(); setInterval(updateClock, 1000); setInterval(poll, 30000);
+  render(); poll();
+  // Header width can change at the greeting boundaries. Re-measure and
+  // repack news immediately instead of waiting for the next data poll.
+  setInterval(function () { if (updateClock()) { renderNews(); } }, 1000);
+  setInterval(poll, 30000); setInterval(rotateNews,15000);
+  if (typeof window !== "undefined") {
+    if (window.addEventListener) { window.addEventListener("resize",render,false); window.addEventListener("load",render,false); }
+    else if (window.attachEvent) { window.attachEvent("onresize",render); window.attachEvent("onload",render); }
+    // A self-hosted font can load after the first measure on newer browsers.
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) { document.fonts.ready.then(render); }
+  }
 }());
