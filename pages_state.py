@@ -77,6 +77,8 @@ def validate(snapshot):
     # Absent new feeds are initialized by refresh; never require them for restore.
     if "news_mix" in snapshot["config"]:
         update.validate_mix(snapshot["config"]["news_mix"])
+    if "holiday_greetings" in snapshot["config"]:
+        update.validate_holidays(snapshot["config"]["holiday_greetings"])
     chosen += [(news.get(s), "news", s) for s in update.FEEDS
                if "news_mix" in snapshot["config"] or s in update.LEGACY_FEEDS or s in news]
     chosen.append((snapshot.get("weather"), "weather", None))

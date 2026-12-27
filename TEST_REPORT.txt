@@ -1,3 +1,32 @@
+V2.3 GREETING, HOLIDAYS AND DST PATCH — 27 December 2026
+
+PASS — 19 Python tests (python -m unittest discover -s tests).
+PASS — Node ES5 DOM/canvas mock (node tests/test_browser_logic.js).
+- Ordinary Good morning! + local PNG, exact greeting and dim boundaries.
+- Holiday replacement, no sun on holidays, Father's Day and mardipäev
+  collision 10 November 2024 and 2030; both alternate every 15 seconds.
+- Fixed, weekday-based and Easter-relative dates across 2024–2027,
+  year rollover, leap-date/custom entries, empty list and invalid settings.
+- Native Node timezone rules Europe/Tallinn and America/New_York:
+  both 2026 spring/fall changes; independent displayed Tallinn time;
+  exact local morning/dim boundaries; 2027 Easter DST overlap.
+- Mock geometry at 1920x900, 1280x720, 960x540 and 640x360:
+  eight market rows, ordinary/alternating holiday greeting, complete
+  long headlines recovered over rotation. Geometry NOT an actual
+  browser layout measurement; TV rendering, sun/font aesthetics and
+  physical panel brightness remain unverified.
+- Prior OHLC/missing values, ticker identity, configurable news mix,
+  fresh-run carry-forward and failure tests rerun.
+- No live data/provider verification or deployment in this patch.
+
+Changed files: config.json, update.py, pages_state.py, public/data.json,
+public/app.js, public/style.css, public/sun.png, tests/test_browser_logic.js,
+tests/test_candidate.py, README.txt, TEST_REPORT.txt.
+Unchanged layout HTML, workflow, font and original Streamlit app.
+Apply this patch on top of the published V2.2 repository, not an empty repo.
+
+Earlier historical reports follow:
+===========================================================
 V2.2 GOOD MORNING UPDATE — 27 December 2026
 
 PASS — All 18 Python tests and the full Node display-logic suite.

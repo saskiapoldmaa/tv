@@ -39,7 +39,7 @@ NEWS_CATEGORIES = ("general", "geopolitics", *TOPICS)
 LEGACY_FEEDS = ("Top", "World", "Baltic", "Nordic")
 DEFAULT = {"market_refresh_minutes": 15, "weather_refresh_minutes": 15,
            "news_refresh_minutes": 15, "night_start_hour": 23, "night_end_hour": 7, "night_brightness_percent": 20,
-           "morning_start_hour": 6, "morning_end_hour": 9}
+           "morning_start_hour": 6, "morning_end_hour": 9, "holiday_greetings": []}
 
 
 def now():
@@ -51,6 +51,31 @@ def validate_mix(mix):
             or any(type(v) is not int or not 0 <= v <= 100 for v in mix.values())
             or sum(mix.values()) != 100):
         raise ValueError("news_mix must contain every named category, integer percentages 0-100, totaling 100")
+
+
+def validate_holidays(items):
+    """Fixed local dates, nth weekday of a month, or offset from Western Easter."""
+    if not isinstance(items, list) or len(items) > 80:
+        raise ValueError("holiday_greetings must be a list of at most 80 entries")
+    for item in items:
+        if not isinstance(item, dict) or set(item) != {"date", "message"}:
+            raise ValueError("Each holiday requires date and message")
+        rule, message = item["date"], item["message"]
+        if not isinstance(rule, str) or not isinstance(message, str) or not 1 <= len(message.strip()) <= 80 or any(ord(c) < 32 for c in message):
+            raise ValueError("Holiday message must be 1–80 printable characters")
+        fixed = re.fullmatch(r"(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])", rule)
+        nth = re.fullmatch(r"(0[1-9]|1[0-2]):(sun|mon|tue|wed|thu|fri|sat):[1-5]", rule)
+        easter = re.fullmatch(r"easter(?:([+-][0-9]{1,2}))?", rule)
+        if fixed:
+            month, day = map(int, fixed.groups())
+            if day > calendar.monthrange(2000, month)[1]:
+                raise ValueError("Impossible fixed holiday date: " + rule)
+        elif nth:
+            pass
+        elif easter and abs(int(easter.group(1) or 0)) <= 60:
+            pass
+        else:
+            raise ValueError("Invalid holiday date rule: " + rule)
 
 
 def read_config():
@@ -66,6 +91,7 @@ def read_config():
         raise ValueError("Use up to 12 valid Yahoo Finance symbols")
     config["watchlist"] = symbols
     validate_mix(config.get("news_mix"))
+    validate_holidays(config["holiday_greetings"])
     for key in ("market_refresh_minutes", "weather_refresh_minutes", "news_refresh_minutes"):
         if not isinstance(config[key], int) or not 1 <= config[key] <= 1440:
             raise ValueError(key + " must be an integer from 1 to 1440")
