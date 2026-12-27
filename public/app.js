@@ -177,7 +177,7 @@
   }
   function axisDate(epoch) {
     var d = new Date(epoch*1000);
-    return pad(d.getUTCDate())+"."+pad(d.getUTCMonth()+1);
+    return months[d.getUTCMonth()].slice(0,3).toUpperCase();
   }
   function graph(node, bars) {
     var c = el("canvas"), ctx, valid = [], low = Infinity, high = -Infinity, i, b;
@@ -236,7 +236,7 @@
     // endpoint is missing OHLC. UTC calendar dates; evenly spaced sessions.
     var dates = el("div","chart-dates"), first=bars[0] && bars[0][0], last=bars[bars.length-1] && bars[bars.length-1][0];
     if (finite(first) && finite(last)) {
-      dates.title="Provider session timestamps in UTC (DD.MM); equal spacing by session";
+      dates.title="Provider session months in UTC (MMM); equal spacing by session";
       if (first === last) { dates.appendChild(el("span","axis-single",axisDate(first))); }
       else {
         var firstLabel=el("span","axis-first",axisDate(first)), lastLabel=el("span","axis-last",axisDate(last));
